@@ -109,7 +109,9 @@ jobs:
           Copy-Item "sb_tmp/sing-box-$ver-windows-amd64/sing-box.exe" "app/build/windows/x64/runner/Release/sing-box.exe"
           Compress-Archive -Path "app/build/windows/x64/runner/Release/*" -DestinationPath "Skynet-Shield-Windows-x64-Portable.zip" -Force
           if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y }
-          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DSRC_DIR=app\build\windows\x64\runner\Release" "/DOUT_EXE=Skynet-Shield-Windows-x64-Setup.exe" "core\scripts\windows_installer.nsi"
+          $srcDir = (Resolve-Path "app\build\windows\x64\runner\Release").Path
+          $outExe = Join-Path (Get-Location).Path "Skynet-Shield-Windows-x64-Setup.exe"
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DSRC_DIR=$srcDir" "/DOUT_EXE=$outExe" "core\scripts\windows_installer.nsi"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
