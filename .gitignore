@@ -1,0 +1,17 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Downloaded runtime core binaries (auto-fetched by app or CI)
+bin/
+app/android/app/src/main/jniLibs/**/*.so
+*.tar.gz
+*.zip
+*.apk
+
+# Local secrets / runtime configs
+active_runtime_config.json
+client-bundle.txt
+.dev.vars

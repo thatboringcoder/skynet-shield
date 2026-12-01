@@ -1,0 +1,109 @@
+name: Build Skynet Shield (Windows, Linux, Android)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.29.0'
+  SINGBOX_VERSION: '1.14.6'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - name: Run Flutter Analyze & Tests
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test
+
+  build-android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - name: Bundle sing-box arm64 binary into jniLibs
+        run: |
+          mkdir -p app/android/app/src/main/jniLibs/arm64-v8a
+          bash core/scripts/fetch_singbox.sh "${{ env.SINGBOX_VERSION }}" android-arm64 /tmp/sb-android
+          cp /tmp/sb-android/sing-box app/android/app/src/main/jniLibs/arm64-v8a/lib_singbox.so
+      - name: Build Android Release APK
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skynet-shield-android-arm64-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+
+  build-linux:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux GTK build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - name: Build Linux Desktop Release
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build linux --release
+      - name: Bundle sing-box Linux binary & Package tar.gz
+        run: |
+          bash core/scripts/fetch_singbox.sh "${{ env.SINGBOX_VERSION }}" linux-amd64 app/build/linux/x64/release/bundle
+          tar -czf skynet-shield-linux-x64.tar.gz -C app/build/linux/x64/release/bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skynet-shield-linux-x64
+          path: skynet-shield-linux-x64.tar.gz
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+      - name: Build Windows Desktop Release
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build windows --release
+      - name: Bundle sing-box Windows binary & Package zip
+        shell: pwsh
+        run: |
+          $ver = "${{ env.SINGBOX_VERSION }}"
+          $url = "https://github.com/SagerNet/sing-box/releases/download/v$ver/sing-box-$ver-windows-amd64.zip"
+          Invoke-WebRequest -Uri $url -OutFile singbox.zip
+          Expand-Archive -Path singbox.zip -DestinationPath sb_tmp -Force
+          Copy-Item "sb_tmp/sing-box-$ver-windows-amd64/sing-box.exe" "app/build/windows/x64/runner/Release/sing-box.exe"
+          Compress-Archive -Path "app/build/windows/x64/runner/Release/*" -DestinationPath "skynet-shield-windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skynet-shield-windows-x64
+          path: skynet-shield-windows-x64.zip

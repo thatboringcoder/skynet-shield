@@ -1,0 +1,8 @@
+name = "skynet-shield-edge"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Replace with your own generated UUID v4 before deploying!
+UUID = "d342d11e-d424-4583-b36e-524ab1f0afa4"
+PROXYIP = "cdn.xn--b6gac.eu.org"
