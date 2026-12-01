@@ -7,45 +7,41 @@ import '../models/connection_state.dart';
 import '../models/diagnostic_error.dart';
 import '../models/network_probe.dart';
 import '../models/vpn_profile.dart';
-import '../models/wordplay_engine.dart';
 import '../parsers/error_analyzer.dart';
 import '../parsers/uri_parser.dart';
 import '../theme/app_theme.dart';
 import 'network_prober.dart';
 import 'platform_tunnel.dart';
 import 'singbox_config_builder.dart';
+import 'speed_test_engine.dart';
 import 'storage_service.dart';
 
-/// Optional compile-time bootstrap subscription URL (`--dart-define=SKYNET_BOOTSTRAP_SUB=...`)
-/// for zero-touch private friend builds.
 const String _kBootstrapSubUrl =
     String.fromEnvironment('SKYNET_BOOTSTRAP_SUB', defaultValue: '');
 
-/// The "Chameleon" Adaptive Controller — manages non-technical 1-tap cloaking,
-/// remote host auto-sync, live anti-DPI strategy failover, Nyx wordplay state,
-/// real-time telemetry, campus firewall probing, and 1-tap error recovery.
 class AdaptiveController extends ChangeNotifier {
   final StorageService _storage;
   final PlatformTunnel _tunnel;
+  final SpeedTestEngine _speedEngine = SpeedTestEngine();
 
   List<VpnProfile> _profiles = [];
   String? _selectedProfileId;
   AppSettings _settings = const AppSettings();
 
   ShieldPhase _phase = ShieldPhase.disconnected;
-  String _statusHeadline = 'Ready to Vanish';
-  String _statusDetail = 'One tap cloaks your Wi-Fi traffic from campus snooping.';
+  String _statusHeadline = 'Unprotected';
+  String _statusDetail = 'Campus Wi-Fi can monitor & throttle your traffic';
   SkynetError? _lastError;
   NetworkProbeReport _probeReport = NetworkProbeReport.initial();
+  SpeedTestSnapshot _speedSnapshot = const SpeedTestSnapshot();
 
   DateTime? _connectedAt;
   Duration _uptime = Duration.zero;
   int? _verifiedPingMs;
   int _mutationCount = 0;
-  int _quipSeed = 0;
   bool _coreInstalled = false;
   bool _isDownloadingCore = false;
-  String _coreStatusText = 'Checking stealth engine...';
+  String _coreStatusText = 'Checking engine...';
   bool _zeroTraceMode = true;
 
   final List<TrafficPoint> _trafficHistory = [];
@@ -70,11 +66,11 @@ class AdaptiveController extends ChangeNotifier {
   ];
 
   static const List<String> stealthSniPresets = [
+    'docs.aws.amazon.com',
+    'd1.awsstatic.com',
     'www.microsoft.com',
     'dl.google.com',
-    'www.apple.com',
     'cdn.jsdelivr.net',
-    'aws.amazon.com',
   ];
 
   static const List<int> cloudflareTlsPorts = [
@@ -92,7 +88,6 @@ class AdaptiveController extends ChangeNotifier {
   })  : _storage = storage ?? StorageService(),
         _tunnel = tunnel ?? PlatformTunnel();
 
-  // Public getters
   List<VpnProfile> get profiles => List.unmodifiable(_profiles);
   AppSettings get settings => _settings;
   ShieldPhase get phase => _phase;
@@ -100,11 +95,10 @@ class AdaptiveController extends ChangeNotifier {
   String get statusDetail => _statusDetail;
   SkynetError? get lastError => _lastError;
   NetworkProbeReport get probeReport => _probeReport;
+  SpeedTestSnapshot get speedSnapshot => _speedSnapshot;
   Duration get uptime => _uptime;
   int? get verifiedPingMs => _verifiedPingMs;
   int get mutationCount => _mutationCount;
-  int get quipSeed => _quipSeed;
-  String get currentQuip => WordplayEngine.quipFor(_phase, _quipSeed);
   bool get coreInstalled => _coreInstalled;
   bool get isDownloadingCore => _isDownloadingCore;
   String get coreStatusText => _coreStatusText;
@@ -132,11 +126,6 @@ class AdaptiveController extends ChangeNotifier {
 
   VpnStrategy? get activeStrategy => selectedProfile?.activeStrategy;
 
-  void cycleQuip() {
-    _quipSeed++;
-    notifyListeners();
-  }
-
   Future<void> initialize() async {
     _settings = await _storage.loadSettings();
     SkynetTheme.applyPreset(_settings.themePreset);
@@ -147,7 +136,6 @@ class AdaptiveController extends ChangeNotifier {
       _selectedProfileId = _profiles.first.id;
     }
 
-    // Seed flat zero-line for smooth speed sparkline on initial launch
     final now = DateTime.now();
     _trafficHistory.clear();
     for (int i = 24; i >= 0; i--) {
@@ -162,18 +150,31 @@ class AdaptiveController extends ChangeNotifier {
 
     await refreshCoreStatus();
 
-    // Zero-touch bootstrap for pre-configured friend builds
     if (_profiles.isEmpty && _kBootstrapSubUrl.trim().isNotEmpty) {
       try {
         await importFromSubscriptionUrl(_kBootstrapSubUrl.trim());
       } catch (_) {}
     }
 
-    _addLog(
-      LogLevel.info,
-      'INIT',
-      'Skynet Shield armed (Theme: ${_settings.themePreset.name}, Zero-Trace active).',
+    _addLog(LogLevel.info, 'INIT', 'Skynet Shield ready.');
+    notifyListeners();
+  }
+
+  Future<void> startSpeedTest() async {
+    if (_speedSnapshot.isRunning) return;
+    await _speedEngine.run(
+      useLocalProxy: isConnected && _tunnel.isDesktop,
+      mixedPort: _settings.mixedPort,
+      onUpdate: (snap) {
+        _speedSnapshot = snap;
+        notifyListeners();
+      },
     );
+  }
+
+  void stopSpeedTest() {
+    _speedEngine.cancel();
+    _speedSnapshot = _speedSnapshot.copyWith(phase: SpeedTestPhase.idle);
     notifyListeners();
   }
 
@@ -181,11 +182,11 @@ class AdaptiveController extends ChangeNotifier {
     final path = await _tunnel.locateCoreBinary();
     _coreInstalled = path != null;
     if (_tunnel.isAndroid) {
-      _coreStatusText = 'Android Native Shield Ready';
+      _coreStatusText = 'Android native tunnel ready';
     } else if (_coreInstalled) {
-      _coreStatusText = 'Stealth engine ready ($path)';
+      _coreStatusText = 'sing-box ready ($path)';
     } else {
-      _coreStatusText = 'Auto-installs automatically on first connect';
+      _coreStatusText = 'Auto-downloads automatically on first connect';
     }
     notifyListeners();
   }
@@ -205,12 +206,8 @@ class AdaptiveController extends ChangeNotifier {
         },
       );
       _coreInstalled = true;
-      _coreStatusText = 'Stealth engine ready ($path)';
-      _addLog(
-        LogLevel.success,
-        'CORE',
-        'Installed official sing-box engine cleanly.',
-      );
+      _coreStatusText = 'sing-box ready ($path)';
+      _addLog(LogLevel.success, 'CORE', 'Installed sing-box engine.');
     } catch (e) {
       _lastError = ErrorAnalyzer.analyze('sing-box download error: $e');
       _addLog(LogLevel.error, 'CORE', 'Auto-download failed: $e');
@@ -220,7 +217,6 @@ class AdaptiveController extends ChangeNotifier {
     }
   }
 
-  /// Main connect/disconnect toggle with automatic adaptive failover cascade.
   Future<void> toggleShield() async {
     if (isConnected || isBusy) {
       await disconnect();
@@ -229,7 +225,6 @@ class AdaptiveController extends ChangeNotifier {
     }
   }
 
-  /// Silently pulls fresh strategies from the host's remote pass URL if present.
   Future<void> syncRemotePassIfAvailable({bool silent = true}) async {
     final profile = selectedProfile;
     final subUrl = profile?.remoteSubscriptionUrl;
@@ -237,7 +232,7 @@ class AdaptiveController extends ChangeNotifier {
 
     try {
       if (!silent) {
-        _statusDetail = 'Syncing fresh stealth routes from host...';
+        _statusDetail = 'Checking for updated routes...';
         notifyListeners();
       }
       final resp = await http
@@ -254,41 +249,30 @@ class AdaptiveController extends ChangeNotifier {
           _addLog(
             LogLevel.success,
             'SYNC',
-            'Pulled ${refreshed.strategies.length} live route(s) from host pass.',
+            'Synced ${refreshed.strategies.length} route(s) from pass.',
           );
         }
       }
-    } catch (e) {
-      if (!silent) {
-        _addLog(
-          LogLevel.warn,
-          'SYNC',
-          'Using cached offline routes (host sync skipped: $e)',
-        );
-      }
-    }
+    } catch (_) {}
   }
 
-  /// Connects using the selected profile and automatically installs the core
-  /// engine (first run on Desktop) + cycles through strategies if blocked!
   Future<void> connectAdaptive() async {
     var profile = selectedProfile;
     if (profile == null || profile.strategies.isEmpty) {
       _phase = ShieldPhase.error;
-      _quipSeed++;
-      _statusHeadline = 'Paste Your Access Pass First';
-      _statusDetail = 'Grab an Access Pass from your host and tap Activate!';
+      _statusHeadline = 'No Pass Added';
+      _statusDetail = 'Paste an Access Pass below or set up your own server';
       _lastError = SkynetError(
         code: SkynetErrorCode.noProfileSelected,
         severity: ErrorSeverity.warning,
-        title: 'No Access Pass Loaded Yet',
+        title: 'Add an Access Pass First',
         plainExplanation:
-            'Ask your host for your 1-click Skynet Access Pass, copy it, and tap "Activate Pass From Clipboard" on the Home screen.',
+            'Copy the Access Pass link from your host and tap "Paste Access Pass", or open Self-Host to spin up your own server.',
         technicalCode: 'SKY-PASS-000',
-        rootCauseHint: 'No Access Pass / server bundle imported yet',
+        rootCauseHint: 'No server profile loaded yet',
         rawLog: 'No VpnProfile loaded in AdaptiveController.',
         recommendedFix: SkynetFixAction.openSetupWizard,
-        fixButtonLabel: 'Activate or Host a Server',
+        fixButtonLabel: 'Open Self-Host / Passes',
       );
       notifyListeners();
       return;
@@ -296,29 +280,25 @@ class AdaptiveController extends ChangeNotifier {
 
     _lastError = null;
     _mutationCount = 0;
-    _quipSeed++;
     _phase = ShieldPhase.probing;
-    _statusHeadline = 'Scouting Campus Wi-Fi...';
-    _statusDetail = 'Preparing anti-DPI invisibility cloak';
+    _statusHeadline = 'Connecting...';
+    _statusDetail = 'Checking best route through 802.1X campus Wi-Fi';
     notifyListeners();
 
-    // Seamless zero-jargon auto-install of sing-box on first Desktop run!
     if (_tunnel.isDesktop && !_coreInstalled) {
-      _statusHeadline = 'First-Time Engine Setup...';
-      _statusDetail = 'Downloading free open-source stealth core (takes ~5s)';
+      _statusHeadline = 'Setting up engine...';
+      _statusDetail = 'One-time download of sing-box core';
       notifyListeners();
       await downloadCoreEngine();
       if (!_coreInstalled) {
         _phase = ShieldPhase.error;
         _statusHeadline = _lastError?.title ?? 'Engine Download Blocked';
-        _statusDetail =
-            'Check Wi-Fi sign-in or download the pre-bundled release zip.';
+        _statusDetail = 'Use the pre-bundled installer from GitHub Releases';
         notifyListeners();
         return;
       }
     }
 
-    // Build ordered candidate indices starting from currently selected strategy
     profile = selectedProfile!;
     final candidates = <int>[];
     for (int offset = 0; offset < profile.strategies.length; offset++) {
@@ -340,23 +320,22 @@ class AdaptiveController extends ChangeNotifier {
 
       if (attempt > 0) {
         _mutationCount++;
-        _quipSeed++;
         _phase = ShieldPhase.mutating;
-        _statusHeadline = 'Dodging Firewall (#$_mutationCount)...';
+        _statusHeadline = 'Switching route (#$_mutationCount)...';
         _statusDetail = _settings.operatorMode
-            ? 'Escalating -> ${strategy.label}'
-            : 'Switching disguise automatically so you don\'t lift a finger';
+            ? 'Trying ${strategy.label}'
+            : 'Previous port was blocked — trying backup route';
         _addLog(
           LogLevel.mutation,
           'ADAPT',
-          'Route blocked -> escalating to [${strategy.protocolBadge}] ${strategy.address}:${strategy.port} (uTLS: ${strategy.fingerprint}, Frag: ${strategy.tlsFragment})',
+          'Switching to [${strategy.protocolBadge}] ${strategy.address}:${strategy.port}',
         );
       } else {
         _phase = ShieldPhase.connecting;
-        _statusHeadline = 'Slipping Past the Firewall...';
+        _statusHeadline = 'Connecting...';
         _statusDetail = _settings.operatorMode
             ? '${strategy.protocolBadge} • ${strategy.address}:${strategy.port}'
-            : 'Cloaking your traffic as ordinary web browsing...';
+            : 'Establishing encrypted HTTPS tunnel';
         _addLog(
           LogLevel.info,
           'CONNECT',
@@ -385,9 +364,8 @@ class AdaptiveController extends ChangeNotifier {
           },
         );
 
-        // Verify real encrypted end-to-end egress through the tunnel on Desktop
         if (_tunnel.isDesktop) {
-          _statusDetail = 'Verifying zero-leak invisibility...';
+          _statusDetail = 'Verifying connection...';
           notifyListeners();
           _verifiedPingMs =
               await _tunnel.verifyTunnelEgress(_settings.mixedPort);
@@ -398,20 +376,18 @@ class AdaptiveController extends ChangeNotifier {
           );
         }
 
-        // Connected & verified!
         _phase = ShieldPhase.connected;
-        _quipSeed++;
         _connectedAt = DateTime.now();
         _uptime = Duration.zero;
         _lastError = null;
-        _statusHeadline = 'Ghost Mode Active';
+        _statusHeadline = 'Protected';
         _statusDetail = _settings.operatorMode
-            ? '${strategy.protocolBadge} • uTLS ${strategy.fingerprint.toUpperCase()}${strategy.tlsFragment ? " • TLS-FRAG" : ""}'
-            : '100% Encrypted & Untraceable • Zero DNS Leaks';
+            ? '${strategy.protocolBadge} • uTLS ${strategy.fingerprint.toUpperCase()}${strategy.tlsFragment ? " • FRAG" : ""}'
+            : 'Encrypted • Hidden from campus Wi-Fi';
         _addLog(
           LogLevel.success,
           'SHIELD',
-          'Encrypted tunnel verified (${_verifiedPingMs ?? "--"}ms). All DNS locked inside DoH.',
+          'Connected (${_verifiedPingMs ?? "--"}ms). DNS encrypted via DoH.',
         );
         _startTimersAndTelemetry();
         notifyListeners();
@@ -436,34 +412,26 @@ class AdaptiveController extends ChangeNotifier {
       }
     }
 
-    // All candidate strategies failed -> try syncing fresh routes from host once!
     if (profile?.remoteSubscriptionUrl != null) {
       await syncRemotePassIfAvailable(silent: false);
     }
 
     _phase = ShieldPhase.error;
-    _quipSeed++;
     _lastError = finalError ??
-        ErrorAnalyzer.analyze('All adaptive strategies failed to connect.');
+        ErrorAnalyzer.analyze('All routes in this pass were blocked.');
     _statusHeadline = _lastError!.title;
     _statusDetail = _lastError!.plainExplanation;
     notifyListeners();
   }
 
-  /// One-tap "Still Blocked? Magic Fix" button for non-technical users & operators!
   Future<void> panicMutateRoute() async {
     var profile = selectedProfile;
     if (profile == null || profile.strategies.isEmpty) return;
 
-    _addLog(
-      LogLevel.mutation,
-      'MAGIC-FIX',
-      'Triggered instant anti-block shapeshift + remote sync!',
-    );
+    _addLog(LogLevel.mutation, 'SWITCH', 'Switching route & packet disguise...');
     await _tunnel.stopTunnel();
     _stopTimersAndTelemetry();
 
-    // Check if the host published new routes/IPs first
     await syncRemotePassIfAvailable(silent: true);
     profile = selectedProfile!;
 
@@ -483,7 +451,6 @@ class AdaptiveController extends ChangeNotifier {
     await connectAdaptive();
   }
 
-  /// Executes the recommended 1-tap fix directly from the Error Diagnosis Modal.
   Future<void> executeErrorFix(SkynetFixAction action) async {
     final profile = selectedProfile;
     switch (action) {
@@ -552,34 +519,22 @@ class AdaptiveController extends ChangeNotifier {
     _stopTimersAndTelemetry();
     await _tunnel.stopTunnel();
     _phase = ShieldPhase.disconnected;
-    _quipSeed++;
     _connectedAt = null;
     _uptime = Duration.zero;
     _verifiedPingMs = null;
     _currentDownKbps = 0;
     _currentUpKbps = 0;
-    _statusHeadline = 'Ready to Vanish';
-    _statusDetail = 'Cloak folded neatly. Zero traces left behind.';
+    _statusHeadline = 'Unprotected';
+    _statusDetail = 'Disconnected cleanly';
 
     if (_zeroTraceMode) {
       _logs.clear();
-      _addLog(
-        LogLevel.info,
-        'PRIVACY',
-        'Zero-Trace Mode: session logs & runtime keys securely wiped.',
-      );
-    } else {
-      _addLog(LogLevel.info, 'SHIELD', 'Disconnected cleanly.');
     }
     notifyListeners();
   }
 
   Future<void> runNetworkProbe() async {
-    _addLog(
-      LogLevel.info,
-      'PROBE',
-      'Starting 5-stage campus Wi-Fi checkup...',
-    );
+    _addLog(LogLevel.info, 'SCAN', 'Scanning 802.1X campus Wi-Fi...');
     await NetworkProber.runFullProbe(
       activeStrategy: activeStrategy,
       onUpdate: (report) {
@@ -587,11 +542,8 @@ class AdaptiveController extends ChangeNotifier {
         notifyListeners();
       },
     );
-    _addLog(LogLevel.success, 'PROBE', _probeReport.summaryVerdict);
   }
 
-  /// Imports either a `skynet://` pass, standard URI, or an `https://` live
-  /// subscription pass URL (preserving `remoteSubscriptionUrl` for auto-updates!).
   Future<int> activateAccessPass(String rawInput) async {
     final trimmed = rawInput.trim();
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
@@ -600,10 +552,7 @@ class AdaptiveController extends ChangeNotifier {
     return importFromText(trimmed);
   }
 
-  Future<int> importFromText(
-    String rawText, {
-    String? remoteUrl,
-  }) async {
+  Future<int> importFromText(String rawText, {String? remoteUrl}) async {
     final imported = UriParser.parseInput(rawText).map((p) {
       return remoteUrl != null
           ? p.copyWith(remoteSubscriptionUrl: remoteUrl)
@@ -616,14 +565,9 @@ class AdaptiveController extends ChangeNotifier {
     _lastError = null;
     if (_phase == ShieldPhase.error) {
       _phase = ShieldPhase.disconnected;
-      _statusHeadline = 'Access Pass Activated!';
-      _statusDetail = 'Tap the glowing orb whenever you\'re ready to vanish.';
+      _statusHeadline = 'Pass Ready';
+      _statusDetail = 'Tap the lock above to connect';
     }
-    _addLog(
-      LogLevel.success,
-      'PASS',
-      'Activated "${imported.first.name}" (${imported.first.strategies.length} stealth routes).',
-    );
     notifyListeners();
     return imported.length;
   }
@@ -652,11 +596,6 @@ class AdaptiveController extends ChangeNotifier {
     _selectedProfileId = profile.id;
     await _storage.saveProfiles(_profiles);
     await _storage.saveSelectedProfileId(_selectedProfileId);
-    _addLog(
-      LogLevel.success,
-      'HOST',
-      'Created 5-strategy Cloudflare Edge Adaptive Pass for $workerDomain.',
-    );
     notifyListeners();
   }
 
@@ -712,11 +651,6 @@ class AdaptiveController extends ChangeNotifier {
       blockUdpStrategies: blockUdpStrategies,
     );
     await _replaceProfile(updated);
-    _addLog(
-      LogLevel.mutation,
-      'MUTATE',
-      'Updated disguise -> Frag:${updated.activeStrategy.tlsFragment}, uTLS:${updated.activeStrategy.fingerprint}, Port:${updated.activeStrategy.port}, SNI:${updated.activeStrategy.sni}',
-    );
     if (reconnectIfActive && isConnected) {
       await connectAdaptive();
     }
@@ -760,8 +694,8 @@ class AdaptiveController extends ChangeNotifier {
     _lastError = null;
     if (_phase == ShieldPhase.error) {
       _phase = ShieldPhase.disconnected;
-      _statusHeadline = 'Ready to Vanish';
-      _statusDetail = 'One tap cloaks your Wi-Fi traffic.';
+      _statusHeadline = 'Unprotected';
+      _statusDetail = 'Tap the lock above to connect';
     }
     notifyListeners();
   }
@@ -777,11 +711,6 @@ class AdaptiveController extends ChangeNotifier {
 
   void _handleUnexpectedDrop(int code, String lastErr) {
     _stopTimersAndTelemetry();
-    _addLog(
-      LogLevel.error,
-      'WATCHDOG',
-      'Tunnel dropped unexpectedly (exit $code): $lastErr',
-    );
     if (_settings.autoMutateOnBlock && _mutationCount < 4) {
       panicMutateRoute();
     } else {
@@ -811,12 +740,7 @@ class AdaptiveController extends ChangeNotifier {
         final ms = await _tunnel.verifyTunnelEgress(_settings.mixedPort);
         _verifiedPingMs = ms;
         notifyListeners();
-      } catch (e) {
-        _addLog(
-          LogLevel.warn,
-          'WATCHDOG',
-          'Live egress stall detected ($e) — auto-healing route!',
-        );
+      } catch (_) {
         if (_settings.autoMutateOnBlock) {
           await panicMutateRoute();
         }
@@ -883,6 +807,7 @@ class AdaptiveController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _speedEngine.cancel();
     _stopTimersAndTelemetry();
     _tunnel.stopTunnel();
     super.dispose();

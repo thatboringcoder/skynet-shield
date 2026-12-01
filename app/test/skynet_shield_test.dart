@@ -131,15 +131,17 @@ void main() {
     });
   });
 
-  group('SkynetShieldApp Consumer UI & Nyx Companion Test', () {
-    testWidgets('renders Black & Green Home with Nyx mascot and 1-click Pass card', (tester) async {
+  group('SkynetShieldApp Breathable UI & Sketch Animation Test', () {
+    testWidgets('renders Black & Green Home with Wi-Fi -> Red Lock -> Device hero and Speed Test', (tester) async {
       await tester.pumpWidget(const SkynetShieldApp());
       await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('SKYNET SHIELD'), findsOneWidget);
-      expect(find.text('NYX • STANDBY'), findsOneWidget);
-      expect(find.text('Activate Pass From Clipboard'), findsOneWidget);
-      expect(find.text('Wi-Fi Doctor'), findsOneWidget);
+      expect(find.text('Skynet Shield'), findsOneWidget);
+      expect(find.text('Campus Wi-Fi'), findsOneWidget);
+      expect(find.text('Your Device'), findsOneWidget);
+      expect(find.text('Tap lock to connect'), findsOneWidget);
+      expect(find.text('Paste Access Pass'), findsOneWidget);
+      expect(find.text('Speed Test'), findsOneWidget);
     });
   });
 }

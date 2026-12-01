@@ -5,14 +5,21 @@ import '../../core/engine/adaptive_controller.dart';
 import '../../core/models/connection_state.dart';
 import '../../core/theme/app_theme.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _showAdvanced = false;
+
   static const _dohOptions = {
-    'Cloudflare (1.1.1.1 DoH)': 'https://1.1.1.1/dns-query',
-    'Quad9 Privacy (9.9.9.9 DoH)': 'https://9.9.9.9/dns-query',
-    'AdGuard Zero-Log DoH': 'https://dns.adguard-dns.com/dns-query',
-    'Google Public DoH': 'https://8.8.8.8/dns-query',
+    'Quad9 (9.9.9.9)': 'https://9.9.9.9/dns-query',
+    'Cloudflare (1.1.1.1)': 'https://1.1.1.1/dns-query',
+    'AdGuard DNS': 'https://dns.adguard-dns.com/dns-query',
+    'Google (8.8.8.8)': 'https://8.8.8.8/dns-query',
   };
 
   @override
@@ -21,39 +28,39 @@ class SettingsScreen extends StatelessWidget {
     final s = ctrl.settings;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: const BoxConstraints(maxWidth: 740),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Style, Privacy & Controls',
-                style: SkynetTheme.display(size: 24, weight: FontWeight.w700),
+                'Settings',
+                style: SkynetTheme.display(size: 26, weight: FontWeight.w700),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
-                'Customize your look, companion personality, and campus stealth protection.',
+                'Theme, campus app routing, and privacy defaults.',
                 style: SkynetTheme.display(
-                  size: 13.5,
+                  size: 14,
                   weight: FontWeight.w400,
                   color: SkynetTheme.textSecondary,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 28),
 
-              // 1. Live Theme Switcher (Default = Matrix Ghost Black & Green!)
+              // Theme Switcher
               _SectionCard(
-                title: 'VISUAL THEME PALETTE',
+                title: 'Theme',
                 children: [
                   GridView.count(
                     crossAxisCount:
                         MediaQuery.of(context).size.width >= 600 ? 4 : 2,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
                     childAspectRatio: 1.75,
                     children: SkynetPalette.all.map((palette) {
                       final selected = s.themePreset == palette.id;
@@ -61,8 +68,8 @@ class SettingsScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                         onTap: () => ctrl.setThemePreset(palette.id),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          padding: const EdgeInsets.all(12),
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.all(13),
                           decoration: BoxDecoration(
                             color: palette.bgVoid,
                             borderRadius: BorderRadius.circular(14),
@@ -72,15 +79,6 @@ class SettingsScreen extends StatelessWidget {
                                   : palette.borderSubtle,
                               width: selected ? 1.8 : 1.0,
                             ),
-                            boxShadow: selected
-                                ? [
-                                    BoxShadow(
-                                      color: palette.primary
-                                          .withValues(alpha: 0.25),
-                                      blurRadius: 14,
-                                    ),
-                                  ]
-                                : null,
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,14 +122,6 @@ class SettingsScreen extends StatelessWidget {
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              Text(
-                                palette.tagline,
-                                style: SkynetTheme.mono(
-                                  size: 9.5,
-                                  color: palette.textSecondary,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
                             ],
                           ),
                         ),
@@ -141,137 +131,145 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 20),
 
-              // 2. Personality & Companion
+              // Campus Routing
               _SectionCard(
-                title: 'COMPANION & EXPERIENCE',
+                title: 'Campus Wi-Fi Routing',
+                children: [
+                  _RadioOption<RoutingMode>(
+                    value: RoutingMode.bypassLan,
+                    groupValue: s.routingMode,
+                    title: 'Recommended (Bypass Local LAN)',
+                    subtitle:
+                        'Encrypts internet traffic while keeping local campus network printers & intranet reachable.',
+                    onChanged: (v) =>
+                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+                  ),
+                  const SizedBox(height: 10),
+                  _RadioOption<RoutingMode>(
+                    value: RoutingMode.splitCampus,
+                    groupValue: s.routingMode,
+                    title: 'Keep .edu & University Portals Direct',
+                    subtitle:
+                        'Useful if your attendance or exam site requires your campus IP.',
+                    onChanged: (v) =>
+                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+                  ),
+                  const SizedBox(height: 10),
+                  _RadioOption<RoutingMode>(
+                    value: RoutingMode.global,
+                    groupValue: s.routingMode,
+                    title: 'Tunnel Everything',
+                    subtitle: 'Sends 100% of traffic through the VPN.',
+                    onChanged: (v) =>
+                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              // Behavior & Privacy
+              _SectionCard(
+                title: 'Reliability & Privacy',
                 children: [
                   _ToggleRow(
-                    title: 'Nyx the Stealth Chameleon & Wordplay',
+                    title: 'Auto-switch when blocked',
                     subtitle:
-                        'Shows animated Nyx mascot and witty campus status quips on the Shield screen',
-                    value: s.showCompanionMascot,
-                    onChanged: (v) => ctrl.updateSettings(
-                      s.copyWith(showCompanionMascot: v),
-                    ),
-                  ),
-                  const Divider(height: 18),
-                  _ToggleRow(
-                    title: 'Auto-Dodge Campus Blocks',
-                    subtitle:
-                        'Automatically switches disguises and syncs fresh routes if campus Wi-Fi blocks a port',
+                        'Automatically tries backup routes & TLS fragmentation if a port gets blocked',
                     value: s.autoMutateOnBlock,
                     onChanged: (v) => ctrl.updateSettings(
                       s.copyWith(autoMutateOnBlock: v),
                     ),
                   ),
-                  const Divider(height: 18),
+                  const Divider(height: 24),
                   _ToggleRow(
-                    title: 'Zero-Trace Privacy Hygiene',
+                    title: 'Wipe session traces on disconnect',
                     subtitle:
-                        'Automatically shreds temporary keys & session logs the instant you disconnect',
+                        'Clears temporary configs & logs every time you disconnect',
                     value: ctrl.zeroTraceMode,
                     onChanged: ctrl.setZeroTraceMode,
                   ),
                 ],
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
 
-              // 3. Campus Routing Policy (Friendly Language!)
-              _SectionCard(
-                title: 'HOW SHOULD CAMPUS APPS WORK?',
-                children: [
-                  _RadioOption<RoutingMode>(
-                    value: RoutingMode.bypassLan,
-                    groupValue: s.routingMode,
-                    title: 'Smart Default (Cloak Internet + Keep Wi-Fi Login)',
-                    subtitle:
-                        'Hides 100% of your web & app traffic while still letting local Wi-Fi login & printers work.',
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+              // Clean Collapsible Advanced Section
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _showAdvanced = !_showAdvanced),
+                  icon: Icon(
+                    _showAdvanced
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 18,
                   ),
-                  const SizedBox(height: 8),
-                  _RadioOption<RoutingMode>(
-                    value: RoutingMode.splitCampus,
-                    groupValue: s.routingMode,
-                    title: 'Keep University Portals (.edu / .ac.*) Direct',
-                    subtitle:
-                        'Great if your college attendance or exam portal requires a campus IP while everything else stays cloaked.',
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+                  label: Text(
+                    _showAdvanced
+                        ? 'Hide advanced options'
+                        : 'Advanced network options',
                   ),
-                  const SizedBox(height: 8),
-                  _RadioOption<RoutingMode>(
-                    value: RoutingMode.global,
-                    groupValue: s.routingMode,
-                    title: 'Total Blackout Cloak (100% Everything)',
-                    subtitle:
-                        'Routes every single packet through the encrypted stealth tunnel.',
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(routingMode: v)),
-                  ),
-                ],
+                ),
               ),
 
-              const SizedBox(height: 14),
-
-              // 4. Operator / Host Unlock Card
-              _SectionCard(
-                title: 'HOST & OPERATOR CONTROLS',
-                children: [
-                  _ToggleRow(
-                    title: 'Host / Operator Mode (For Server Admins)',
-                    subtitle:
-                        'Unlocks the Free Server & Friend Pass Generator, raw route inspector, and Anti-Block Lab',
-                    value: s.operatorMode,
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(operatorMode: v)),
-                  ),
-                  if (s.operatorMode) ...[
-                    const Divider(height: 20),
+              if (_showAdvanced) ...[
+                const SizedBox(height: 8),
+                _SectionCard(
+                  title: 'Advanced',
+                  children: [
                     _ToggleRow(
-                      title: 'Strict Kill Switch & WebRTC/STUN Guard',
+                      title: 'Show technical route tags on Home',
                       subtitle:
-                          'Blocks plaintext STUN/WebRTC IP leaks and enforces strict TUN routing',
+                          'Displays protocol, port, and uTLS fingerprint details',
+                      value: s.operatorMode,
+                      onChanged: (v) =>
+                          ctrl.updateSettings(s.copyWith(operatorMode: v)),
+                    ),
+                    const Divider(height: 22),
+                    _ToggleRow(
+                      title: 'Block STUN / WebRTC leaks',
+                      subtitle: 'Prevents browser WebRTC IP discovery',
                       value: s.enableStrictKillSwitch,
                       onChanged: (v) => ctrl.updateSettings(
                         s.copyWith(enableStrictKillSwitch: v),
                       ),
                     ),
                     if (!Platform.isAndroid) ...[
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       _RadioOption<TunnelDriverMode>(
                         value: TunnelDriverMode.systemProxy,
                         groupValue: s.tunnelMode,
-                        title: 'Zero-Admin System Proxy (Default)',
+                        title: 'System Proxy Mode (No Admin Needed)',
                         subtitle:
-                            'No admin/root password needed. Routes via 127.0.0.1:${s.mixedPort}.',
+                            'Routes browser & app traffic via 127.0.0.1:${s.mixedPort}.',
                         onChanged: (v) =>
                             ctrl.updateSettings(s.copyWith(tunnelMode: v)),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       _RadioOption<TunnelDriverMode>(
                         value: TunnelDriverMode.tunFullDevice,
                         groupValue: s.tunnelMode,
-                        title: 'Full-Device Virtual TUN Adapter',
+                        title: 'Full-Device TUN Adapter',
                         subtitle:
-                            'Captures 100% of OS traffic (games, CLI). Requires Admin/sudo.',
+                            'Captures all OS traffic (requires Admin / sudo).',
                         onChanged: (v) =>
                             ctrl.updateSettings(s.copyWith(tunnelMode: v)),
                       ),
                     ],
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     Text(
-                      'ENCRYPTED DNS PROVIDER (DoH)',
-                      style: SkynetTheme.mono(
-                        size: 10.5,
-                        weight: FontWeight.w700,
-                        color: SkynetTheme.textMuted,
+                      'Encrypted DNS (DoH)',
+                      style: SkynetTheme.display(
+                        size: 13,
+                        weight: FontWeight.w600,
+                        color: SkynetTheme.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -281,17 +279,17 @@ class SettingsScreen extends StatelessWidget {
                           label: Text(entry.key),
                           selected: selected,
                           selectedColor:
-                              SkynetTheme.emerald.withValues(alpha: 0.2),
+                              SkynetTheme.cyan.withValues(alpha: 0.18),
                           backgroundColor: SkynetTheme.bgSurface,
                           side: BorderSide(
                             color: selected
-                                ? SkynetTheme.emerald
+                                ? SkynetTheme.cyan
                                 : SkynetTheme.borderSubtle,
                           ),
                           labelStyle: SkynetTheme.mono(
                             size: 11.5,
                             color: selected
-                                ? SkynetTheme.emerald
+                                ? SkynetTheme.cyan
                                 : SkynetTheme.textSecondary,
                           ),
                           onSelected: (_) => ctrl.updateSettings(
@@ -300,35 +298,9 @@ class SettingsScreen extends StatelessWidget {
                         );
                       }).toList(),
                     ),
-                    if (!Platform.isAndroid) ...[
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              ctrl.coreStatusText,
-                              style: SkynetTheme.mono(
-                                size: 11,
-                                color: SkynetTheme.textSecondary,
-                              ),
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: ctrl.isDownloadingCore
-                                ? null
-                                : () => ctrl.downloadCoreEngine(),
-                            child: Text(
-                              ctrl.isDownloadingCore
-                                  ? 'Updating...'
-                                  : 'Update Core',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
-                ],
-              ),
+                ),
+              ],
             ],
           ),
         ),
@@ -346,21 +318,20 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(22),
       decoration: SkynetTheme.glassCard(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: SkynetTheme.mono(
-              size: 10.5,
+            style: SkynetTheme.display(
+              size: 15,
               weight: FontWeight.w700,
-              color: SkynetTheme.cyan,
-              letterSpacing: 1.2,
+              color: SkynetTheme.textPrimary,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           ...children,
         ],
       ),
@@ -393,11 +364,11 @@ class _ToggleRow extends StatelessWidget {
                 title,
                 style: SkynetTheme.display(size: 14.5, weight: FontWeight.w600),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 subtitle,
                 style: SkynetTheme.display(
-                  size: 12.5,
+                  size: 13,
                   weight: FontWeight.w400,
                   color: SkynetTheme.textSecondary,
                 ),
@@ -405,11 +376,11 @@ class _ToggleRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Switch(
           value: value,
-          activeTrackColor: SkynetTheme.emerald.withValues(alpha: 0.35),
-          activeThumbColor: SkynetTheme.emerald,
+          activeTrackColor: SkynetTheme.cyan.withValues(alpha: 0.35),
+          activeThumbColor: SkynetTheme.cyan,
           onChanged: onChanged,
         ),
       ],
@@ -436,15 +407,15 @@ class _RadioOption<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final selected = value == groupValue;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       onTap: () => onChanged(value),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: selected
               ? SkynetTheme.cyan.withValues(alpha: 0.08)
               : SkynetTheme.bgSurface,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected
                 ? SkynetTheme.cyan.withValues(alpha: 0.55)
@@ -461,7 +432,7 @@ class _RadioOption<T> extends StatelessWidget {
               color: selected ? SkynetTheme.cyan : SkynetTheme.textMuted,
               size: 20,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,11 +444,11 @@ class _RadioOption<T> extends StatelessWidget {
                       weight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     subtitle,
                     style: SkynetTheme.display(
-                      size: 12,
+                      size: 12.8,
                       weight: FontWeight.w400,
                       color: SkynetTheme.textSecondary,
                     ),

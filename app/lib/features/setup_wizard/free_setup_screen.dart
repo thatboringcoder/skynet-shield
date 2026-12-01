@@ -122,27 +122,27 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
     final ctrl = context.watch<AdaptiveController>();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: const BoxConstraints(maxWidth: 780),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Host Admin & Friend Passes',
-                style: SkynetTheme.display(size: 24, weight: FontWeight.w700),
+                'Self-Host a Server',
+                style: SkynetTheme.display(size: 26, weight: FontWeight.w700),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
-                'Host once — hand non-technical friends a 1-click auto-updating Access Pass.',
+                'Spin up your own private server for free — and share 1-click passes with friends.',
                 style: SkynetTheme.display(
-                  size: 13.5,
+                  size: 14,
                   weight: FontWeight.w400,
                   color: SkynetTheme.textSecondary,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
 
               // 3-Tier Backend Selector
               Wrap(

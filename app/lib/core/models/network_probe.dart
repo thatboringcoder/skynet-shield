@@ -19,7 +19,7 @@ class NetworkProbeStep {
     required this.title,
     required this.subtitle,
     this.status = ProbeStepStatus.idle,
-    this.detail = 'Waiting to probe...',
+    this.detail = 'Waiting to scan...',
     this.latencyMs,
   });
 
@@ -52,8 +52,9 @@ class NetworkProbeReport {
   const NetworkProbeReport({
     required this.steps,
     this.isRunning = false,
-    this.summaryVerdict = 'Run a network probe to inspect college Wi-Fi firewall restrictions.',
-    this.recommendedMode = 'Adaptive Auto',
+    this.summaryVerdict =
+        'Scan your 802.1X campus Wi-Fi to see what the firewall is blocking.',
+    this.recommendedMode = 'CloudFront HTTPS 443',
     this.captivePortalDetected = false,
     this.udpBlockedLikely = false,
     this.dpiSuspected = false,
@@ -63,29 +64,29 @@ class NetworkProbeReport {
   factory NetworkProbeReport.initial() => const NetworkProbeReport(
         steps: [
           NetworkProbeStep(
-            id: 'captive',
-            title: 'Captive Portal & Wi-Fi Gate',
-            subtitle: 'Checks if college Wi-Fi requires browser login first',
+            id: 'gateway',
+            title: '802.1X Campus Wi-Fi Gateway',
+            subtitle: 'Checks if your Wi-Fi ID/password session has active routing',
           ),
           NetworkProbeStep(
             id: 'dns',
-            title: 'DNS Integrity & DoH Reachability',
-            subtitle: 'Detects campus DNS hijacking or NXDOMAIN poisoning',
+            title: 'DNS Filtering Check',
+            subtitle: 'Checks if campus DNS poisons domains',
           ),
           NetworkProbeStep(
             id: 'tcp443',
-            title: 'HTTPS / Port 443 & Alt Ports',
-            subtitle: 'Tests outbound TCP 443, 8443, and Cloudflare edge access',
+            title: 'AWS CloudFront vs Cloudflare WARP Filter',
+            subtitle: 'Tests TCP Port 443 to CloudFront CDN vs Cloudflare IPs',
           ),
           NetworkProbeStep(
             id: 'tls_dpi',
-            title: 'TLS Handshake & DPI RST Sensor',
-            subtitle: 'Checks for stateful SNI filtering or TLS resets',
+            title: 'TLS Inspection & Root CA Check',
+            subtitle: 'Checks if the firewall is intercepting HTTPS certificates',
           ),
           NetworkProbeStep(
             id: 'endpoint',
-            title: 'Active Server Strategy Reachability',
-            subtitle: 'Measures real handshake latency to your selected VPN node',
+            title: 'Selected Pass Reachability',
+            subtitle: 'Pings your active tunnel route',
           ),
         ],
       );

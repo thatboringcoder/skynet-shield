@@ -69,27 +69,27 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     final ctrl = context.watch<AdaptiveController>();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: const BoxConstraints(maxWidth: 740),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Adaptive Server Bundles',
-                style: SkynetTheme.display(size: 24, weight: FontWeight.w700),
+                'Saved Passes',
+                style: SkynetTheme.display(size: 26, weight: FontWeight.w700),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
-                'Paste any skynet:// bundle, vless://, trojan://, hysteria2://, vmess://, ss:// link, or HTTPS subscription URL.',
+                'Paste an Access Pass link, subscription URL, or standard VLESS / Trojan / Hysteria2 URI.',
                 style: SkynetTheme.display(
-                  size: 13.5,
+                  size: 14,
                   weight: FontWeight.w400,
                   color: SkynetTheme.textSecondary,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
 
               // Import Box
               Container(

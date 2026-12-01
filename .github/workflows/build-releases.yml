@@ -133,7 +133,7 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.0.0"
+            TAG_NAME="v1.1.0"
           fi
           cat > release-notes.md <<'NOTES_EOF'
           ## Skynet Shield — Ready-to-Run Executables (`sing-box` v1.14.6 Pre-Bundled)
