@@ -1,4 +1,4 @@
-name: Build Skynet Shield (Windows, Linux, Android)
+name: Build & Release Skynet Shield (Windows .exe, Linux .run, Android .apk)
 
 on:
   push:
@@ -10,7 +10,6 @@ permissions:
   contents: write
 
 env:
-  FLUTTER_VERSION: '3.29.0'
   SINGBOX_VERSION: '1.14.6'
 
 jobs:
@@ -50,10 +49,13 @@ jobs:
         run: |
           flutter pub get
           flutter build apk --release --target-platform android-arm64 --dart-define=SKYNET_BOOTSTRAP_SUB="${{ secrets.SKYNET_BOOTSTRAP_SUB }}"
+      - name: Rename APK for Release
+        run: |
+          cp app/build/app/outputs/flutter-apk/app-release.apk Skynet-Shield-Android-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: skynet-shield-android-arm64-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          name: android-release
+          path: Skynet-Shield-Android-arm64.apk
 
   build-linux:
     needs: test
@@ -72,14 +74,17 @@ jobs:
         run: |
           flutter pub get
           flutter build linux --release --dart-define=SKYNET_BOOTSTRAP_SUB="${{ secrets.SKYNET_BOOTSTRAP_SUB }}"
-      - name: Bundle sing-box Linux binary & Package tar.gz
+      - name: Bundle sing-box Linux binary & Build Single-File .run + .tar.gz
         run: |
           bash core/scripts/fetch_singbox.sh "${{ env.SINGBOX_VERSION }}" linux-amd64 app/build/linux/x64/release/bundle
-          tar -czf skynet-shield-linux-x64.tar.gz -C app/build/linux/x64/release/bundle .
+          tar -czf Skynet-Shield-Linux-x64-Portable.tar.gz -C app/build/linux/x64/release/bundle .
+          bash core/scripts/make_linux_run.sh Skynet-Shield-Linux-x64-Portable.tar.gz Skynet-Shield-Linux-x86_64.run
       - uses: actions/upload-artifact@v4
         with:
-          name: skynet-shield-linux-x64
-          path: skynet-shield-linux-x64.tar.gz
+          name: linux-release
+          path: |
+            Skynet-Shield-Linux-x86_64.run
+            Skynet-Shield-Linux-x64-Portable.tar.gz
 
   build-windows:
     needs: test
@@ -94,7 +99,7 @@ jobs:
         run: |
           flutter pub get
           flutter build windows --release --dart-define=SKYNET_BOOTSTRAP_SUB="${{ secrets.SKYNET_BOOTSTRAP_SUB }}"
-      - name: Bundle sing-box Windows binary & Package zip
+      - name: Bundle sing-box.exe & Build Setup .exe + Portable .zip
         shell: pwsh
         run: |
           $ver = "${{ env.SINGBOX_VERSION }}"
@@ -102,8 +107,54 @@ jobs:
           Invoke-WebRequest -Uri $url -OutFile singbox.zip
           Expand-Archive -Path singbox.zip -DestinationPath sb_tmp -Force
           Copy-Item "sb_tmp/sing-box-$ver-windows-amd64/sing-box.exe" "app/build/windows/x64/runner/Release/sing-box.exe"
-          Compress-Archive -Path "app/build/windows/x64/runner/Release/*" -DestinationPath "skynet-shield-windows-x64.zip" -Force
+          Compress-Archive -Path "app/build/windows/x64/runner/Release/*" -DestinationPath "Skynet-Shield-Windows-x64-Portable.zip" -Force
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DSRC_DIR=app\build\windows\x64\runner\Release" "/DOUT_EXE=Skynet-Shield-Windows-x64-Setup.exe" "core\scripts\windows_installer.nsi"
       - uses: actions/upload-artifact@v4
         with:
-          name: skynet-shield-windows-x64
-          path: skynet-shield-windows-x64.zip
+          name: windows-release
+          path: |
+            Skynet-Shield-Windows-x64-Setup.exe
+            Skynet-Shield-Windows-x64-Portable.zip
+
+  publish-github-release:
+    needs: [build-android, build-linux, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - name: Publish Executables Directly to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if [[ "$TAG_NAME" != v* ]]; then
+            TAG_NAME="v1.0.0"
+          fi
+          cat > release-notes.md <<'NOTES_EOF'
+          ## Skynet Shield — Ready-to-Run Executables (`sing-box` v1.14.6 Pre-Bundled)
+
+          Download the single file for your device below — **no build tools, no terminal setup, and no admin password required**:
+
+          | Platform | Direct Executable Download | How to Run |
+          | :--- | :--- | :--- |
+          | **Windows (10 / 11)** | **`Skynet-Shield-Windows-x64-Setup.exe`** | Double-click `.exe` -> installs Desktop shortcut & launches automatically! *(If SmartScreen asks, click **More info -> Run anyway**.)* |
+          | **Android (ARM64)** | **`Skynet-Shield-Android-arm64.apk`** | Tap `.apk` on your phone to install & open! |
+          | **Linux (x86_64)** | **`Skynet-Shield-Linux-x86_64.run`** | Run `chmod +x Skynet-Shield-Linux-x86_64.run && ./Skynet-Shield-Linux-x86_64.run` |
+
+          *(Portable `.zip` and `.tar.gz` archives are also attached below if you prefer unzipping without an installer.)*
+          NOTES_EOF
+          sed -i 's/^          //' release-notes.md
+
+          if gh release view "$TAG_NAME" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-files/* --clobber --repo "${GITHUB_REPOSITORY}"
+            gh release edit "$TAG_NAME" --notes-file release-notes.md --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release create "$TAG_NAME" release-files/* \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "Skynet Shield ${TAG_NAME} (Windows .exe, Android .apk, Linux .run)" \
+              --notes-file release-notes.md \
+              --latest
+          fi
