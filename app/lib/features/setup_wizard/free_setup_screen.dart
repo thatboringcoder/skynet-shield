@@ -6,9 +6,10 @@ import '../../core/engine/adaptive_controller.dart';
 import '../../core/theme/app_theme.dart';
 
 /// **Host Admin & Friend Pass Generator** (for you, the technical admin):
-/// - Deploys your own 100% free Cloudflare Worker or Abuse-Safe Oracle Cloud VPS
-/// - Generates individual revocable UUIDs + **1-Click Friend Access Passes**
-///   that non-technical friends simply copy & activate in 1 tap!
+/// - Method 0 (Recommended for Hostile / WARP-Blocked Networks):
+///     AWS $300 Credit "Ghost Fleet" (CloudFront CDN + ASN-Matched REALITY)
+/// - Method 1: Zero-VPS Cloudflare Worker Fleet
+/// - Method 2: Oracle Cloud Always Free / Generic VPS
 class FreeSetupScreen extends StatefulWidget {
   final VoidCallback onProfileCreated;
 
@@ -19,10 +20,11 @@ class FreeSetupScreen extends StatefulWidget {
 }
 
 class _FreeSetupScreenState extends State<FreeSetupScreen> {
-  int _selectedMethod = 0; // 0 = Cloudflare Worker Fleet, 1 = Oracle/Free VPS
+  int _selectedMethod = 0; // 0 = AWS Ghost Fleet, 1 = Cloudflare Worker, 2 = Oracle VPS
   late List<String> _friendUuids;
   final _domainCtrl = TextEditingController();
   final _nameCtrl = TextEditingController(text: 'Skynet Stealth Pass');
+  final _awsPassCtrl = TextEditingController();
   final _vpsBundleCtrl = TextEditingController();
 
   @override
@@ -36,6 +38,7 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
   void dispose() {
     _domainCtrl.dispose();
     _nameCtrl.dispose();
+    _awsPassCtrl.dispose();
     _vpsBundleCtrl.dispose();
     super.dispose();
   }
@@ -52,21 +55,26 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
       .split('/')
       .first;
 
+  String get _awsOneLiner =>
+      'sudo bash -c "\$(curl -fsSL https://raw.githubusercontent.com/thatboringcoder/skynet-shield/main/server/aws-stealth/deploy-aws.sh)"';
+
+  String get _awsCloudShellOneLiner =>
+      'curl -fsSL https://raw.githubusercontent.com/thatboringcoder/skynet-shield/main/server/aws-stealth/create-cloudfront.sh | bash -s -- <YOUR_EC2_PUBLIC_DNS>';
+
   String get _vpsOneLiner =>
       'sudo bash -c "\$(curl -fsSL https://raw.githubusercontent.com/thatboringcoder/skynet-shield/main/server/free-vps/deploy.sh)"';
 
-  Future<void> _saveHostProfile(AdaptiveController ctrl) async {
+  Future<void> _activatePassInput(
+    AdaptiveController ctrl,
+    TextEditingController textCtrl,
+    String successMsg,
+  ) async {
     try {
-      await ctrl.addCloudflareWorkerProfile(
-        workerDomain: _domainCtrl.text,
-        userUuid: _friendUuids.first,
-        name: _nameCtrl.text,
-      );
+      await ctrl.activateAccessPass(textCtrl.text);
+      textCtrl.clear();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Admin pass activated on this device!'),
-          ),
+          SnackBar(content: Text(successMsg)),
         );
         widget.onProfileCreated();
       }
@@ -82,14 +90,17 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
     }
   }
 
-  Future<void> _importVpsBundle(AdaptiveController ctrl) async {
+  Future<void> _saveWorkerHostProfile(AdaptiveController ctrl) async {
     try {
-      await ctrl.importFromText(_vpsBundleCtrl.text);
-      _vpsBundleCtrl.clear();
+      await ctrl.addCloudflareWorkerProfile(
+        workerDomain: _domainCtrl.text,
+        userUuid: _friendUuids.first,
+        name: _nameCtrl.text,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('VPS Multi-Protocol Bundle imported!'),
+            content: Text('Admin pass activated on this device!'),
           ),
         );
         widget.onProfileCreated();
@@ -124,7 +135,7 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Host once for \$0 — hand non-technical friends a 1-click auto-updating Access Pass.',
+                'Host once — hand non-technical friends a 1-click auto-updating Access Pass.',
                 style: SkynetTheme.display(
                   size: 13.5,
                   weight: FontWeight.w400,
@@ -133,28 +144,42 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Method Selector
-              Row(
+              // 3-Tier Backend Selector
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
                 children: [
-                  Expanded(
+                  SizedBox(
+                    width: 255,
                     child: _MethodCard(
                       selected: _selectedMethod == 0,
-                      badge: 'ZERO COST • MULTI-USER',
-                      title: 'Cloudflare Worker Fleet',
-                      subtitle: 'No credit card • Auto-updating friend passes',
-                      icon: Icons.cloud_done_rounded,
+                      badge: 'BEATS WARP BLOCKS',
+                      title: 'AWS \$300 Ghost Fleet',
+                      subtitle: 'CloudFront Hides IP + AWS REALITY',
+                      icon: Icons.security_update_good_rounded,
                       onTap: () => setState(() => _selectedMethod = 0),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  SizedBox(
+                    width: 255,
                     child: _MethodCard(
                       selected: _selectedMethod == 1,
-                      badge: 'ABUSE-SAFE • 10TB FREE',
-                      title: 'Oracle / Free VPS',
-                      subtitle: 'REALITY + Hysteria2 • Blocks Torrents/Spam',
-                      icon: Icons.dns_rounded,
+                      badge: 'ZERO VPS • \$0',
+                      title: 'Cloudflare Worker',
+                      subtitle: 'Custom Domain + WS Edge Fleet',
+                      icon: Icons.cloud_done_rounded,
                       onTap: () => setState(() => _selectedMethod = 1),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 255,
+                    child: _MethodCard(
+                      selected: _selectedMethod == 2,
+                      badge: '10TB FREE FOREVER',
+                      title: 'Oracle / Free VPS',
+                      subtitle: 'Abuse-Safe Multi-Protocol Node',
+                      icon: Icons.dns_rounded,
+                      onTap: () => setState(() => _selectedMethod = 2),
                     ),
                   ),
                 ],
@@ -163,12 +188,121 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
               const SizedBox(height: 18),
 
               if (_selectedMethod == 0)
+                _buildAwsGhostAdminPanel(ctrl)
+              else if (_selectedMethod == 1)
                 _buildCloudflareAdminPanel(ctrl)
               else
                 _buildFreeVpsAdminPanel(ctrl),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildAwsGhostAdminPanel(AdaptiveController ctrl) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: SkynetTheme.glassCard(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'WHY AWS CLOUDFRONT + REALITY DEFEATS WARP-BLOCKING FIREWALLS',
+            style: SkynetTheme.mono(
+              size: 11,
+              weight: FontWeight.w700,
+              color: SkynetTheme.cyan,
+              letterSpacing: 1.1,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Campus firewalls block WARP by dropping UDP and blacklisting Cloudflare\'s 162.159.192.x subnet. With AWS CloudFront in front of a tiny t4g.small EC2 (~6/mo from your \$300 credit + \$0 EC2->CloudFront transfer + 1TB/mo free CloudFront egress), campus Wi-Fi NEVER sees your EC2 IP — it only sees standard TCP 443 HTTPS to *.cloudfront.net (the exact same CDN used by Canvas LMS & Coursera!).',
+            style: SkynetTheme.display(
+              size: 13,
+              weight: FontWeight.w400,
+              color: SkynetTheme.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          const _StepRow(
+            '1',
+            'Launch an AWS EC2 Ubuntu 24.04 instance (`t4g.small` ARM64 or `t3.small`). In its Security Group, open Inbound TCP 22 (SSH), TCP 443, UDP 443, and TCP 8080.',
+          ),
+          const _StepRow(
+            '2',
+            'SSH into your EC2 instance and run this 1-command Ghost Server installer:',
+          ),
+          _CopyCodeBox(code: _awsOneLiner, label: 'Copied AWS EC2 deploy command!'),
+          const SizedBox(height: 12),
+
+          const _StepRow(
+            '3',
+            'Open AWS CloudShell (top-right terminal icon in AWS Console) and create your WebSocket CloudFront cloak in 1 command (replace `<YOUR_EC2_PUBLIC_DNS>`):',
+          ),
+          _CopyCodeBox(
+            code: _awsCloudShellOneLiner,
+            label: 'Copied CloudShell distribution creator!',
+          ),
+          const SizedBox(height: 12),
+
+          const _StepRow(
+            '4',
+            'Link your new `dxxxxxx.cloudfront.net` domain & mint 1-click auto-updating passes for friends:',
+          ),
+          const _CopyCodeBox(
+            code:
+                'sudo skynet-link-cloudfront dxxxxxx.cloudfront.net\nsudo skynet-add-friend alice',
+            label: 'Copied friend pass commands!',
+          ),
+          const SizedBox(height: 12),
+
+          const _StepRow(
+            '5',
+            'If rogue security EVER blocks a route later, rotate everything in 3 seconds (all friends auto-sync!):',
+          ),
+          const _CopyCodeBox(
+            code: 'sudo skynet-rotate-disguise',
+            label: 'Copied 3-second disguise rotation command!',
+          ),
+
+          const SizedBox(height: 18),
+          Text(
+            'ACTIVATE YOUR AWS ADMIN PASS ON THIS DEVICE',
+            style: SkynetTheme.mono(
+              size: 11,
+              weight: FontWeight.w700,
+              color: SkynetTheme.emerald,
+              letterSpacing: 1.1,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _awsPassCtrl,
+            maxLines: 2,
+            style: SkynetTheme.mono(size: 12),
+            decoration: const InputDecoration(
+              hintText:
+                  'Paste https://dxxxx.cloudfront.net/pass/.../admin.txt or skynet://...',
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _activatePassInput(
+                ctrl,
+                _awsPassCtrl,
+                '7-Layer AWS Ghost Pass activated!',
+              ),
+              icon: const Icon(Icons.shield_rounded, size: 18),
+              label: const Text('Activate AWS Ghost Pass'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -183,24 +317,24 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'STEP 1 • GENERATE REVOCABLE PER-FRIEND TOKENS',
+            'PRO-TIP FOR WARP-BLOCKED NETWORKS: ATTACH A CUSTOM DOMAIN',
             style: SkynetTheme.mono(
               size: 11,
               weight: FontWeight.w700,
-              color: SkynetTheme.cyan,
+              color: SkynetTheme.amber,
               letterSpacing: 1.1,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
-            'Each friend gets their own UUID token. If a token ever leaks on campus, delete just that UUID in Cloudflare without disconnecting anyone else!',
+            'Hostile campus firewalls often block *.workers.dev SNIs, but CANNOT block normal websites behind Cloudflare CDN! Attach any cheap/free custom domain in Worker Settings -> Domains & Routes.',
             style: SkynetTheme.display(
               size: 12.5,
               weight: FontWeight.w400,
               color: SkynetTheme.textSecondary,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -255,58 +389,23 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
               ],
             ),
           ),
-
-          const SizedBox(height: 18),
-          Text(
-            'STEP 2 • DEPLOY WORKER & ENTER DOMAIN',
-            style: SkynetTheme.mono(
-              size: 11,
-              weight: FontWeight.w700,
-              color: SkynetTheme.cyan,
-              letterSpacing: 1.1,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const _StepRow(
-            '1',
-            'Create a free Worker at dash.cloudflare.com -> Edit Code -> paste server/cloudflare-worker/worker.js -> Deploy.',
-          ),
-          const _StepRow(
-            '2',
-            'In Worker Settings -> Variables & Secrets, add Secret `ALLOWED_UUIDS` and paste the comma-separated list from Step 1.',
-          ),
-          const _StepRow(
-            '3',
-            'Enter your Worker domain below to mint 1-click auto-updating Access Passes for your friends!',
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           TextField(
             controller: _domainCtrl,
             onChanged: (_) => setState(() {}),
             style: SkynetTheme.mono(size: 13),
             decoration: const InputDecoration(
-              labelText: 'Your Cloudflare Worker / Custom Domain',
-              hintText: 'e.g. shield.your-domain.com or my-edge.workers.dev',
+              labelText: 'Your Custom Domain or Worker Host',
+              hintText: 'e.g. notes.your-domain.com',
             ),
           ),
-
-          const SizedBox(height: 18),
-          Text(
-            'STEP 3 • SHARE 1-CLICK FRIEND ACCESS PASSES',
-            style: SkynetTheme.mono(
-              size: 11,
-              weight: FontWeight.w700,
-              color: SkynetTheme.emerald,
-              letterSpacing: 1.1,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           ...List.generate(_friendUuids.length, (idx) {
             final uuid = _friendUuids[idx];
             final role = idx == 0 ? 'You (Admin)' : 'Friend #$idx';
             final passUrl = hasHost
                 ? 'https://$_cleanWorkerHost/$uuid/bundle'
-                : 'Enter Worker domain above to generate pass link';
+                : 'Enter domain above to generate pass link';
 
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
@@ -350,9 +449,7 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
                             Clipboard.setData(ClipboardData(text: passUrl));
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(
-                                  'Copied $role Access Pass! Send it on Signal/WhatsApp.',
-                                ),
+                                content: Text('Copied $role Access Pass!'),
                               ),
                             );
                           },
@@ -366,12 +463,11 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
               ),
             );
           }),
-
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () => _saveHostProfile(ctrl),
+              onPressed: () => _saveWorkerHostProfile(ctrl),
               icon: const Icon(Icons.shield_rounded, size: 18),
               label: const Text('Activate Admin Pass On This Device'),
             ),
@@ -389,7 +485,7 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ABUSE-SAFE MULTI-USER ORACLE / FREE VPS INSTALLER',
+            'ABUSE-SAFE MULTI-USER ORACLE / GENERIC VPS INSTALLER',
             style: SkynetTheme.mono(
               size: 11,
               weight: FontWeight.w700,
@@ -400,65 +496,13 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
           const SizedBox(height: 8),
           const _StepRow(
             '1',
-            'Spin up an Oracle Cloud Always Free Ubuntu 24.04 VM (4 ARM CPUs, 24GB RAM, 10TB/mo free forever) and open TCP 443, UDP 443, TCP 8443.',
+            'Open inbound TCP 443, UDP 443, and TCP 8443 in your VPS firewall, then run:',
           ),
-          const _StepRow(
-            '2',
-            'Hardened Host Protection built-in: automatically blocks BitTorrent/P2P (zero DMCA complaints), blocks SMTP spam ports, blocks private subnet scanning, and keeps zero traffic logs!',
+          _CopyCodeBox(
+            code: _vpsOneLiner,
+            label: 'Copied VPS deploy command!',
           ),
-          const _StepRow(
-            '3',
-            'SSH into your server and run this single command (also installs `sudo skynet-add-friend <name>` to mint passes for friends anytime):',
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: SkynetTheme.bgVoid,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: SkynetTheme.borderSubtle),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SelectableText(
-                    _vpsOneLiner,
-                    style: SkynetTheme.mono(
-                      size: 11.5,
-                      color: SkynetTheme.emerald,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Copy deploy command',
-                  onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _vpsOneLiner));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Copied hardened VPS deploy command!'),
-                      ),
-                    );
-                  },
-                  icon: Icon(
-                    Icons.copy_rounded,
-                    size: 18,
-                    color: SkynetTheme.cyan,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'PASTE GENERATED skynet:// ADMIN BUNDLE',
-            style: SkynetTheme.mono(
-              size: 11,
-              weight: FontWeight.w700,
-              color: SkynetTheme.emerald,
-              letterSpacing: 1.1,
-            ),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           TextField(
             controller: _vpsBundleCtrl,
             maxLines: 3,
@@ -467,13 +511,64 @@ class _FreeSetupScreenState extends State<FreeSetupScreen> {
               hintText: 'Paste the skynet://... bundle printed by deploy.sh',
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () => _importVpsBundle(ctrl),
+              onPressed: () => _activatePassInput(
+                ctrl,
+                _vpsBundleCtrl,
+                'VPS Multi-Protocol Bundle activated!',
+              ),
               icon: const Icon(Icons.download_done_rounded, size: 18),
-              label: const Text('Activate VPS Multi-Protocol Bundle'),
+              label: const Text('Activate VPS Bundle'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CopyCodeBox extends StatelessWidget {
+  final String code;
+  final String label;
+
+  const _CopyCodeBox({required this.code, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: SkynetTheme.bgVoid,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: SkynetTheme.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SelectableText(
+              code,
+              style: SkynetTheme.mono(
+                size: 11.2,
+                color: SkynetTheme.emerald,
+                height: 1.4,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Copy command',
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: code));
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(label)),
+              );
+            },
+            icon: Icon(
+              Icons.copy_rounded,
+              size: 18,
+              color: SkynetTheme.cyan,
             ),
           ),
         ],

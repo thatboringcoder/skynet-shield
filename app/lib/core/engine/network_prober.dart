@@ -109,28 +109,41 @@ class NetworkProber {
     }
     emit(true);
 
-    // STEP 3: Outbound HTTPS 443 & Alt Port 8443
-    steps[2] = steps[2].copyWith(status: ProbeStepStatus.running, detail: 'Probing Cloudflare edge 443 & 8443...');
+    // STEP 3: AWS CloudFront CDN vs Cloudflare Edge Reachability (Anti-WARP-Block Sensor)
+    steps[2] = steps[2].copyWith(
+      status: ProbeStepStatus.running,
+      detail: 'Testing AWS CloudFront (443) vs Cloudflare Edge (443)...',
+    );
     emit(true);
-    final p443 = await measureTcpLatency('1.1.1.1', 443);
-    final p8443 = await measureTcpLatency('104.16.132.229', 8443);
-    if (p443 != null && p8443 != null) {
+    final awsCf443 = await measureTcpLatency('d1.awsstatic.com', 443);
+    final cf1111 = await measureTcpLatency('1.1.1.1', 443);
+    if (awsCf443 != null && cf1111 != null) {
       steps[2] = steps[2].copyWith(
         status: ProbeStepStatus.passed,
-        detail: 'Both Port 443 (${p443}ms) and Alt Port 8443 (${p8443}ms) are open to Cloudflare Edge!',
-        latencyMs: p443,
+        detail:
+            'Both AWS CloudFront (${awsCf443}ms) and Cloudflare Edge (${cf1111}ms) are open on Port 443.',
+        latencyMs: awsCf443,
       );
-    } else if (p443 != null) {
+    } else if (awsCf443 != null && cf1111 == null) {
+      dpiSuspected = true;
       udpBlockedLikely = true;
       steps[2] = steps[2].copyWith(
         status: ProbeStepStatus.warning,
-        detail: 'Port 443 open (${p443}ms), but Port 8443 blocked. Stick to Port 443 stealth strategies.',
-        latencyMs: p443,
+        detail:
+            'Cloudflare IP blocked (WARP filter active!), but AWS CloudFront CDN is WIDE OPEN (${awsCf443}ms)! Use AWS CloudFront Ghost Pass.',
+        latencyMs: awsCf443,
+      );
+    } else if (cf1111 != null) {
+      steps[2] = steps[2].copyWith(
+        status: ProbeStepStatus.passed,
+        detail: 'HTTPS Port 443 open (${cf1111}ms).',
+        latencyMs: cf1111,
       );
     } else {
       steps[2] = steps[2].copyWith(
         status: ProbeStepStatus.failed,
-        detail: 'Direct TCP 443 & 8443 timed out — campus network may enforce an HTTP proxy or captive login.',
+        detail:
+            'Outbound Port 443 timed out — sign in to the college Wi-Fi login portal first.',
       );
     }
     emit(true);

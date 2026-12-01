@@ -94,7 +94,8 @@ void main() {
 
       final jsonStr = jsonEncode(cfg);
       expect(jsonStr, contains('"type":"https"'));
-      expect(jsonStr, contains('"type":"tls"'));
+      expect(jsonStr, contains('"server":"9.9.9.9"'));
+      expect(jsonStr, contains('"type":"local"'));
       expect(jsonStr, contains('"action":"hijack-dns"'));
       expect(jsonStr, contains('"fragment":true'));
       expect(jsonStr, contains('"record_fragment":true'));

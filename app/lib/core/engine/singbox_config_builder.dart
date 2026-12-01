@@ -81,11 +81,10 @@ class SingboxConfigBuilder {
             'detour': 'proxy',
           },
           {
-            // Encrypted DNS-over-TLS bootstrap by raw IP (zero plaintext UDP 53!)
-            'tag': 'dns-direct-dot',
-            'type': 'tls',
-            'server': '1.1.1.1',
-            'server_port': 853,
+            // Resolves ONLY the outer CDN hostname (e.g. dxxxx.cloudfront.net)
+            // so campus blocks on 1.1.1.1 or Port 853 never stall startup!
+            'tag': 'dns-bootstrap',
+            'type': 'local',
           },
         ],
         'final': 'dns-remote',
@@ -98,7 +97,7 @@ class SingboxConfigBuilder {
       ],
       'route': {
         'auto_detect_interface': !isAndroid,
-        'default_domain_resolver': 'dns-direct-dot',
+        'default_domain_resolver': 'dns-bootstrap',
         'rules': routeRules,
         'final': 'proxy',
       },

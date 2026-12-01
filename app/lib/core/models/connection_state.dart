@@ -69,7 +69,7 @@ class AppSettings {
     this.tunnelMode = TunnelDriverMode.systemProxy,
     this.autoMutateOnBlock = true,
     this.autoFragmentOnDpi = true,
-    this.dohServer = 'https://1.1.1.1/dns-query',
+    this.dohServer = 'https://9.9.9.9/dns-query',
     this.mixedPort = 10808,
     this.clashApiPort = 19090,
     this.enableStrictKillSwitch = false,
