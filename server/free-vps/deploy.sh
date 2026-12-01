@@ -160,7 +160,27 @@ cat >/etc/skynet-shield/config.json <<EOF
       "type": "direct",
       "tag": "direct"
     }
-  ]
+  ],
+  "route": {
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "bittorrent",
+        "action": "reject"
+      },
+      {
+        "port": [25, 465, 587],
+        "action": "reject"
+      },
+      {
+        "ip_is_private": true,
+        "action": "reject"
+      }
+    ],
+    "final": "direct"
+  }
 }
 EOF
 chmod 600 /etc/skynet-shield/config.json

@@ -142,7 +142,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                   decoration: SkynetTheme.glassCard(),
                   child: Column(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.hub_outlined,
                         size: 46,
                         color: SkynetTheme.textMuted,
@@ -222,7 +222,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                                 tooltip: 'Ping all strategies',
                                 onPressed: () =>
                                     ctrl.pingAllStrategiesInSelectedProfile(),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.speed_rounded,
                                   color: SkynetTheme.emerald,
                                   size: 20,
@@ -240,7 +240,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                                   ),
                                 );
                               },
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.share_rounded,
                                 color: SkynetTheme.cyan,
                                 size: 19,
@@ -249,7 +249,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                             IconButton(
                               tooltip: 'Delete profile',
                               onPressed: () => ctrl.deleteProfile(profile.id),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.delete_outline_rounded,
                                 color: SkynetTheme.crimson,
                                 size: 20,

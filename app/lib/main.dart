@@ -35,11 +35,15 @@ class _SkynetShieldAppState extends State<SkynetShieldApp> {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<AdaptiveController>.value(
       value: _controller,
-      child: MaterialApp(
-        title: 'Skynet Shield',
-        debugShowCheckedModeBanner: false,
-        theme: SkynetTheme.darkTheme(),
-        home: const SkynetAppShell(),
+      child: Consumer<AdaptiveController>(
+        builder: (context, ctrl, _) {
+          return MaterialApp(
+            title: 'Skynet Shield',
+            debugShowCheckedModeBanner: false,
+            theme: SkynetTheme.darkTheme(ctrl.settings.themePreset),
+            home: const SkynetAppShell(),
+          );
+        },
       ),
     );
   }

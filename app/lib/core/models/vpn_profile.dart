@@ -236,6 +236,7 @@ class VpnProfile {
   final List<VpnStrategy> strategies;
   final int activeStrategyIndex;
   final String? sourceUri;
+  final String? remoteSubscriptionUrl; // Auto-syncs new Clean IPs/ports from the host!
   final DateTime createdAt;
 
   // User-tunable live anti-block overrides ("Mutation Lab")
@@ -252,6 +253,7 @@ class VpnProfile {
     required this.strategies,
     this.activeStrategyIndex = 0,
     this.sourceUri,
+    this.remoteSubscriptionUrl,
     required this.createdAt,
     this.forceTlsFragment = false,
     this.overrideFingerprint,
@@ -278,6 +280,7 @@ class VpnProfile {
       'name': name,
       'provider': provider,
       'adaptive': true,
+      if (remoteSubscriptionUrl != null) 'subUrl': remoteSubscriptionUrl,
       'strategies': strategies.map((s) => s.toJson()).toList(),
     };
     final encoded = base64Url.encode(utf8.encode(jsonEncode(payload))).replaceAll('=', '');
@@ -291,6 +294,7 @@ class VpnProfile {
     List<VpnStrategy>? strategies,
     int? activeStrategyIndex,
     String? sourceUri,
+    String? remoteSubscriptionUrl,
     DateTime? createdAt,
     bool? forceTlsFragment,
     String? overrideFingerprint,
@@ -308,6 +312,8 @@ class VpnProfile {
       strategies: strategies ?? this.strategies,
       activeStrategyIndex: activeStrategyIndex ?? this.activeStrategyIndex,
       sourceUri: sourceUri ?? this.sourceUri,
+      remoteSubscriptionUrl:
+          remoteSubscriptionUrl ?? this.remoteSubscriptionUrl,
       createdAt: createdAt ?? this.createdAt,
       forceTlsFragment: forceTlsFragment ?? this.forceTlsFragment,
       overrideFingerprint: clearOverrideFingerprint ? null : (overrideFingerprint ?? this.overrideFingerprint),
@@ -324,6 +330,8 @@ class VpnProfile {
         'strategies': strategies.map((s) => s.toJson()).toList(),
         'activeStrategyIndex': activeStrategyIndex,
         if (sourceUri != null) 'sourceUri': sourceUri,
+        if (remoteSubscriptionUrl != null)
+          'remoteSubscriptionUrl': remoteSubscriptionUrl,
         'createdAt': createdAt.toIso8601String(),
         'forceTlsFragment': forceTlsFragment,
         if (overrideFingerprint != null) 'overrideFingerprint': overrideFingerprint,
@@ -343,6 +351,7 @@ class VpnProfile {
       strategies: rawStrategies,
       activeStrategyIndex: (json['activeStrategyIndex'] as num?)?.toInt() ?? 0,
       sourceUri: json['sourceUri'] as String?,
+      remoteSubscriptionUrl: json['remoteSubscriptionUrl'] as String?,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
       forceTlsFragment: json['forceTlsFragment'] as bool? ?? false,
       overrideFingerprint: json['overrideFingerprint'] as String?,

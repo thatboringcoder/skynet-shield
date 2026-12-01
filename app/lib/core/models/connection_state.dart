@@ -1,3 +1,5 @@
+import '../theme/app_theme.dart';
+
 enum ShieldPhase {
   disconnected,
   probing,
@@ -14,8 +16,8 @@ enum RoutingMode {
 }
 
 enum TunnelDriverMode {
-  systemProxy, // Zero-admin friction on Windows/Linux (sets OS HTTP/SOCKS proxy + local mixed port)
-  tunFullDevice, // Full system TUN interface (default on Android VpnService; admin/root on Desktop)
+  systemProxy, // Zero-admin friction on Windows/Linux
+  tunFullDevice, // Full system TUN interface (default on Android VpnService)
 }
 
 class TrafficPoint {
@@ -47,6 +49,9 @@ class LogEntry {
 }
 
 class AppSettings {
+  final SkynetThemePreset themePreset;
+  final bool operatorMode; // False by default for non-technical end users; true unlocks Host/Admin tools
+  final bool showCompanionMascot; // Enables Nyx the Stealth Chameleon + witty campus wordplay
   final RoutingMode routingMode;
   final TunnelDriverMode tunnelMode;
   final bool autoMutateOnBlock;
@@ -57,6 +62,9 @@ class AppSettings {
   final bool enableStrictKillSwitch;
 
   const AppSettings({
+    this.themePreset = SkynetThemePreset.matrixGhost,
+    this.operatorMode = false,
+    this.showCompanionMascot = true,
     this.routingMode = RoutingMode.bypassLan,
     this.tunnelMode = TunnelDriverMode.systemProxy,
     this.autoMutateOnBlock = true,
@@ -68,6 +76,9 @@ class AppSettings {
   });
 
   AppSettings copyWith({
+    SkynetThemePreset? themePreset,
+    bool? operatorMode,
+    bool? showCompanionMascot,
     RoutingMode? routingMode,
     TunnelDriverMode? tunnelMode,
     bool? autoMutateOnBlock,
@@ -78,6 +89,9 @@ class AppSettings {
     bool? enableStrictKillSwitch,
   }) {
     return AppSettings(
+      themePreset: themePreset ?? this.themePreset,
+      operatorMode: operatorMode ?? this.operatorMode,
+      showCompanionMascot: showCompanionMascot ?? this.showCompanionMascot,
       routingMode: routingMode ?? this.routingMode,
       tunnelMode: tunnelMode ?? this.tunnelMode,
       autoMutateOnBlock: autoMutateOnBlock ?? this.autoMutateOnBlock,
@@ -85,11 +99,15 @@ class AppSettings {
       dohServer: dohServer ?? this.dohServer,
       mixedPort: mixedPort ?? this.mixedPort,
       clashApiPort: clashApiPort ?? this.clashApiPort,
-      enableStrictKillSwitch: enableStrictKillSwitch ?? this.enableStrictKillSwitch,
+      enableStrictKillSwitch:
+          enableStrictKillSwitch ?? this.enableStrictKillSwitch,
     );
   }
 
   Map<String, dynamic> toJson() => {
+        'themePreset': themePreset.name,
+        'operatorMode': operatorMode,
+        'showCompanionMascot': showCompanionMascot,
         'routingMode': routingMode.name,
         'tunnelMode': tunnelMode.name,
         'autoMutateOnBlock': autoMutateOnBlock,
@@ -102,6 +120,12 @@ class AppSettings {
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
+      themePreset: SkynetThemePreset.values.firstWhere(
+        (e) => e.name == json['themePreset'],
+        orElse: () => SkynetThemePreset.matrixGhost,
+      ),
+      operatorMode: json['operatorMode'] as bool? ?? false,
+      showCompanionMascot: json['showCompanionMascot'] as bool? ?? true,
       routingMode: RoutingMode.values.firstWhere(
         (e) => e.name == json['routingMode'],
         orElse: () => RoutingMode.bypassLan,

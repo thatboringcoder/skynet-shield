@@ -28,36 +28,44 @@ const WS_READY_STATE_CLOSING = 2;
 export default {
   async fetch(request, env, ctx) {
     try {
-      const uuid = (env.UUID || USER_ID).trim().toLowerCase();
+      const rawUuids = (env.ALLOWED_UUIDS || env.UUID || USER_ID).trim().toLowerCase();
+      const allowedSet = new Set(
+        rawUuids.split(',').map((u) => u.trim()).filter((u) => u.length >= 16)
+      );
       const proxyIP = (env.PROXYIP || FALLBACK_PROXY_IP).trim();
       const upgradeHeader = request.headers.get('Upgrade');
       const url = new URL(request.url);
 
-      // Handle WebSocket VLESS tunnel upgrade
+      // Handle WebSocket VLESS tunnel upgrade (validates against ALLOWED_UUIDS set)
       if (upgradeHeader && upgradeHeader.toLowerCase() === 'websocket') {
         const customProxy = url.searchParams.get('proxyip');
-        return await handleVlessWebSocket(request, uuid, customProxy || proxyIP);
+        return await handleVlessWebSocket(request, allowedSet, customProxy || proxyIP);
       }
 
-      // Secret config generator endpoint: https://<host>/<uuid>
-      if (url.pathname === `/${uuid}`) {
-        return buildAdaptiveConfigPage(url.host, uuid);
-      }
-
-      // Raw adaptive bundle JSON/URI endpoint: https://<host>/<uuid>/bundle
-      if (url.pathname === `/${uuid}/bundle`) {
-        const bundleUri = generateSkynetBundleUri(url.host, uuid);
-        return new Response(bundleUri, {
-          status: 200,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        });
+      // Match /<uuid> or /<uuid>/bundle for any authorized friend UUID!
+      const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
+      const candidateUuid = (parts[0] || '').toLowerCase();
+      if (allowedSet.has(candidateUuid)) {
+        if (parts[1] === 'bundle') {
+          const bundleUri = generateSkynetBundleUri(url.host, candidateUuid);
+          return new Response(bundleUri, {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/plain; charset=utf-8',
+              'Cache-Control': 'no-store',
+            },
+          });
+        }
+        if (parts.length === 1) {
+          return buildAdaptiveConfigPage(url.host, candidateUuid);
+        }
       }
 
       // Active-probe camouflage: return an innocuous landing page for any other path
       return new Response(
         `<!doctype html><html><head><meta charset="utf-8"><title>Edge Status</title></head>` +
-        `<body style="font-family:system-ui;background:#0a0e17;color:#94a3b8;display:grid;place-items:center;height:100vh;margin:0">` +
-        `<div><h2 style="color:#e2e8f0;margin:0 0 8px">200 OK — Edge Node Healthy</h2>` +
+        `<body style="font-family:system-ui;background:#030604;color:#8ca998;display:grid;place-items:center;height:100vh;margin:0">` +
+        `<div><h2 style="color:#ecfdf3;margin:0 0 8px">200 OK — Edge Node Healthy</h2>` +
         `<p style="margin:0;font-size:14px">Region: ${request.cf?.colo || 'GLOBAL'} • Protocol: HTTPS/TLS 1.3</p></div></body></html>`,
         {
           status: 200,
@@ -73,9 +81,10 @@ export default {
 function generateSkynetBundleUri(host, uuid) {
   const bundle = {
     v: 1,
-    name: `Skynet Edge (${host.split('.')[0]})`,
-    provider: 'Cloudflare Workers Free',
+    name: `Skynet Ghost Pass (${host.split('.')[0]})`,
+    provider: 'Hosted Cloudflare Edge',
     adaptive: true,
+    subUrl: `https://${host}/${uuid}/bundle`,
     strategies: [
       {
         id: 'cf-ws-443-chrome',
@@ -169,38 +178,36 @@ function generateSkynetBundleUri(host, uuid) {
 }
 
 function buildAdaptiveConfigPage(host, uuid) {
+  const autoPassUrl = `https://${host}/${uuid}/bundle`;
   const skynetUri = generateSkynetBundleUri(host, uuid);
-  const vlessUri =
-    `vless://${uuid}@${host}:443?encryption=none&security=tls&sni=${encodeURIComponent(host)}` +
-    `&fp=chrome&type=ws&host=${encodeURIComponent(host)}&path=${encodeURIComponent('/?ed=2048')}#Skynet-CF-Edge`;
 
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Skynet Shield — Adaptive Edge Config</title>
+<title>Skynet Shield — Your Personal Access Pass</title>
 <style>
-  body{font-family:system-ui,-apple-system,sans-serif;background:#080c14;color:#e2e8f0;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.5}
-  .card{background:#111827;border:1px solid #1f2937;border-radius:14px;padding:20px;margin-bottom:18px}
-  h1{color:#00f0ff;margin:0 0 8px;font-size:24px}
-  code,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#05080f;color:#34d399;border:1px solid #1e293b;border-radius:8px;padding:12px;width:100%;box-sizing:border-box;font-size:12px}
-  button{background:#00f0ff;color:#041018;border:none;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer;margin-top:10px}
-  .pill{display:inline-block;padding:3px 10px;border-radius:999px;background:#064e3b;color:#6ee7b7;font-size:12px;font-weight:600}
+  body{font-family:system-ui,-apple-system,sans-serif;background:#030604;color:#ecfdf3;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.55}
+  .card{background:#0b150f;border:1px solid #173022;border-radius:16px;padding:22px;margin-bottom:18px}
+  h1{color:#00ff88;margin:8px 0;font-size:24px}
+  textarea{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#030604;color:#39ffb6;border:1px solid #235237;border-radius:10px;padding:12px;width:100%;box-sizing:border-box;font-size:12.5px}
+  button{background:#00ff88;color:#030604;border:none;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer;margin-top:10px;width:100%;font-size:14px}
+  .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#112118;color:#00ff88;font-size:11px;font-weight:700;letter-spacing:1px}
 </style>
 </head>
 <body>
   <div class="card">
-    <span class="pill">ACTIVE • 5 ADAPTIVE STRATEGIES</span>
-    <h1>Skynet Shield Edge Bundle</h1>
-    <p>Copy the <code>skynet://</code> adaptive bundle below and paste it into <b>Skynet Shield</b> (Windows, Linux, or Android). If your campus firewall blocks port 443 or a specific TLS fingerprint, Skynet automatically switches ports, Clean Edge IPs, and TLS fragmentation.</p>
-    <textarea id="skynet" rows="4" readonly>${skynetUri}</textarea>
-    <button onclick="navigator.clipboard.writeText(document.getElementById('skynet').value);this.textContent='Copied Skynet Bundle!'">Copy skynet:// Adaptive Bundle</button>
+    <span class="pill">GHOST PASS READY • AUTO-UPDATING</span>
+    <h1>1-Click Skynet Access Pass</h1>
+    <p>1. Tap <b>Copy My Access Pass</b> below.<br/>2. Open <b>Skynet Shield</b> on Windows, Linux, or Android.<br/>3. Tap <b>Activate Pass From Clipboard</b> and hit the glowing green orb!</p>
+    <textarea id="pass" rows="2" readonly>${autoPassUrl}</textarea>
+    <button onclick="navigator.clipboard.writeText(document.getElementById('pass').value);this.textContent='Copied! Now Open Skynet Shield -> Activate Pass'">Copy My Access Pass</button>
   </div>
   <div class="card">
-    <h3>Standard VLESS URI (Fallback)</h3>
-    <textarea id="vless" rows="3" readonly>${vlessUri}</textarea>
-    <button onclick="navigator.clipboard.writeText(document.getElementById('vless').value);this.textContent='Copied VLESS URI!'">Copy vless:// URI</button>
+    <h3 style="margin-top:0">Offline Backup Bundle (skynet://)</h3>
+    <textarea id="skynet" rows="3" readonly>${skynetUri}</textarea>
+    <button onclick="navigator.clipboard.writeText(document.getElementById('skynet').value);this.textContent='Copied Offline Bundle!'">Copy Offline skynet:// Bundle</button>
   </div>
 </body>
 </html>`;
@@ -374,13 +381,17 @@ function makeReadableWebSocketStream(webSocketServer, earlyDataHeader) {
   });
 }
 
-function parseVlessHeader(vlessBuffer, expectedUuid) {
+function parseVlessHeader(vlessBuffer, allowedUuids) {
   if (vlessBuffer.byteLength < 24) {
     return { hasError: true, message: 'Invalid VLESS payload length' };
   }
   const version = new Uint8Array(vlessBuffer.slice(0, 1));
   const incomingUuid = stringifyUuid(new Uint8Array(vlessBuffer.slice(1, 17)));
-  if (incomingUuid !== expectedUuid) {
+  const authorized =
+    allowedUuids instanceof Set
+      ? allowedUuids.has(incomingUuid)
+      : incomingUuid === allowedUuids;
+  if (!authorized) {
     return { hasError: true, message: 'Unauthorized UUID' };
   }
 
@@ -393,6 +404,11 @@ function parseVlessHeader(vlessBuffer, expectedUuid) {
 
   const portIndex = 19 + optLength;
   const portRemote = new DataView(vlessBuffer.slice(portIndex, portIndex + 2)).getUint16(0);
+
+  // Host safety: block outbound SMTP spam ports
+  if (portRemote === 25 || portRemote === 465 || portRemote === 587) {
+    return { hasError: true, message: 'SMTP ports blocked for host protection' };
+  }
 
   let addressIndex = portIndex + 2;
   const addressType = new Uint8Array(vlessBuffer.slice(addressIndex, addressIndex + 1))[0];

@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import '../../../core/engine/adaptive_controller.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// Quick Anti-Block "Mutation Lab" bottom sheet — lets the user instantly swap
-/// TLS fragmentation, uTLS browser fingerprint, camouflage SNI, port, or
-/// transport strategy in 1 tap whenever rogue college security blocks a route.
 class MutationLabSheet extends StatefulWidget {
   final AdaptiveController controller;
 
@@ -27,7 +24,8 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
     final p = widget.controller.selectedProfile;
     _tlsFrag = p?.forceTlsFragment ?? false;
     _blockUdp = p?.blockUdpStrategies ?? false;
-    _fingerprint = p?.overrideFingerprint ?? p?.activeStrategy.fingerprint ?? 'chrome';
+    _fingerprint =
+        p?.overrideFingerprint ?? p?.activeStrategy.fingerprint ?? 'chrome';
     _portOverride = p?.overridePort;
     _sniCtrl = TextEditingController(text: p?.overrideSni ?? '');
   }
@@ -44,9 +42,9 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
     if (profile == null) return const SizedBox.shrink();
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SkynetTheme.bgSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         border: Border(top: BorderSide(color: SkynetTheme.borderGlow)),
       ),
       padding: EdgeInsets.fromLTRB(
@@ -73,7 +71,7 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Icon(Icons.tune_rounded, color: SkynetTheme.amber),
+                Icon(Icons.tune_rounded, color: SkynetTheme.amber),
                 const SizedBox(width: 10),
                 Text(
                   'Anti-Block Mutation Lab',
@@ -83,7 +81,7 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Blocked by campus DPI? Mutate your packet signature instantly without editing config files.',
+              'Mutate packet signatures instantly without touching config files.',
               style: SkynetTheme.display(
                 size: 13,
                 weight: FontWeight.w400,
@@ -91,11 +89,10 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
               ),
             ),
             const SizedBox(height: 18),
-
-            // Toggle Switches
             _MutationToggle(
               title: 'TLS ClientHello Fragmentation',
-              subtitle: 'Splits handshake across TCP packets to blind stateful SNI DPI',
+              subtitle:
+                  'Splits handshake across TCP segments to blind stateful SNI DPI',
               value: _tlsFrag,
               accent: SkynetTheme.amber,
               onChanged: (v) => setState(() => _tlsFrag = v),
@@ -103,12 +100,12 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
             const SizedBox(height: 10),
             _MutationToggle(
               title: 'Force TCP-Only Stealth Mode',
-              subtitle: 'Automatically skips UDP/QUIC routes on strict UDP-blocking Wi-Fi',
+              subtitle:
+                  'Skips UDP/QUIC routes on strict UDP-blocking campus Wi-Fi',
               value: _blockUdp,
               accent: SkynetTheme.cyan,
               onChanged: (v) => setState(() => _blockUdp = v),
             ),
-
             const SizedBox(height: 18),
             Text(
               'uTLS BROWSER FINGERPRINT CAMOUFLAGE',
@@ -131,18 +128,20 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
                   selectedColor: SkynetTheme.cyan.withValues(alpha: 0.2),
                   backgroundColor: SkynetTheme.bgCard,
                   side: BorderSide(
-                    color: selected ? SkynetTheme.cyan : SkynetTheme.borderSubtle,
+                    color:
+                        selected ? SkynetTheme.cyan : SkynetTheme.borderSubtle,
                   ),
                   labelStyle: SkynetTheme.mono(
                     size: 12,
                     weight: FontWeight.w600,
-                    color: selected ? SkynetTheme.cyan : SkynetTheme.textSecondary,
+                    color: selected
+                        ? SkynetTheme.cyan
+                        : SkynetTheme.textSecondary,
                   ),
                   onSelected: (_) => setState(() => _fingerprint = fp),
                 );
               }).toList(),
             ),
-
             const SizedBox(height: 18),
             Text(
               'PORT OVERRIDE (CLOUDFLARE / STEALTH TLS PORTS)',
@@ -199,7 +198,6 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
                 }),
               ],
             ),
-
             const SizedBox(height: 18),
             Text(
               'CAMOUFLAGE SNI OVERRIDE (OPTIONAL)',
@@ -215,7 +213,8 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
               controller: _sniCtrl,
               style: SkynetTheme.mono(size: 13),
               decoration: const InputDecoration(
-                hintText: 'Leave empty for strategy default (e.g. www.microsoft.com)',
+                hintText:
+                    'Leave empty for strategy default (e.g. www.microsoft.com)',
               ),
             ),
             const SizedBox(height: 8),
@@ -226,12 +225,11 @@ class _MutationLabSheetState extends State<MutationLabSheet> {
                 return ActionChip(
                   label: Text(sni, style: SkynetTheme.mono(size: 11)),
                   backgroundColor: SkynetTheme.bgCard,
-                  side: const BorderSide(color: SkynetTheme.borderSubtle),
+                  side: BorderSide(color: SkynetTheme.borderSubtle),
                   onPressed: () => setState(() => _sniCtrl.text = sni),
                 );
               }).toList(),
             ),
-
             const SizedBox(height: 22),
             Row(
               children: [
@@ -302,7 +300,8 @@ class _MutationToggle extends StatelessWidget {
         color: SkynetTheme.bgCard,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: value ? accent.withValues(alpha: 0.6) : SkynetTheme.borderSubtle,
+          color:
+              value ? accent.withValues(alpha: 0.6) : SkynetTheme.borderSubtle,
         ),
       ),
       child: Row(

@@ -194,6 +194,7 @@ class UriParser {
           : 'CF Edge (${host.split('.').first})',
       provider: 'Cloudflare Workers Free',
       strategies: strategies,
+      remoteSubscriptionUrl: 'https://$host/$cleanUuid/bundle',
       createdAt: DateTime.now(),
     );
   }
@@ -238,10 +239,11 @@ class UriParser {
     }
     return VpnProfile(
       id: _uuid.v4(),
-      name: decoded['name'] as String? ?? 'Skynet Adaptive Bundle',
-      provider: decoded['provider'] as String? ?? 'Skynet Bundle',
+      name: decoded['name'] as String? ?? 'Skynet Adaptive Pass',
+      provider: decoded['provider'] as String? ?? 'Hosted Shield',
       strategies: list,
       sourceUri: raw,
+      remoteSubscriptionUrl: decoded['subUrl'] as String?,
       createdAt: DateTime.now(),
     );
   }

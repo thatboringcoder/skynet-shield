@@ -6,8 +6,15 @@ import '../../core/models/connection_state.dart';
 import '../../core/models/network_probe.dart';
 import '../../core/theme/app_theme.dart';
 
-class DiagnosticsScreen extends StatelessWidget {
+class DiagnosticsScreen extends StatefulWidget {
   const DiagnosticsScreen({super.key});
+
+  @override
+  State<DiagnosticsScreen> createState() => _DiagnosticsScreenState();
+}
+
+class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
+  bool _showNerdLogs = false;
 
   Color _stepColor(ProbeStepStatus status) {
     switch (status) {
@@ -58,6 +65,8 @@ class DiagnosticsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ctrl = context.watch<AdaptiveController>();
     final report = ctrl.probeReport;
+    final isOperator = ctrl.settings.operatorMode;
+    final showLogs = isOperator || _showNerdLogs;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -74,7 +83,9 @@ class DiagnosticsScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Campus Firewall Probe',
+                          isOperator
+                              ? 'Campus Firewall Probe'
+                              : 'Wi-Fi Doctor',
                           style: SkynetTheme.display(
                             size: 24,
                             weight: FontWeight.w700,
@@ -82,7 +93,7 @@ class DiagnosticsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Inspects Captive Portals, DNS poisoning, port blocks, and DPI resets in real time.',
+                          'Checks if college Wi-Fi needs a browser sign-in or is blocking ports.',
                           style: SkynetTheme.display(
                             size: 13.5,
                             weight: FontWeight.w400,
@@ -94,11 +105,10 @@ class DiagnosticsScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
-                    onPressed: report.isRunning
-                        ? null
-                        : () => ctrl.runNetworkProbe(),
+                    onPressed:
+                        report.isRunning ? null : () => ctrl.runNetworkProbe(),
                     icon: const Icon(Icons.radar_rounded, size: 18),
-                    label: Text(report.isRunning ? 'Probing...' : 'Run Probe'),
+                    label: Text(report.isRunning ? 'Checking...' : 'Check Wi-Fi'),
                   ),
                 ],
               ),
@@ -108,23 +118,24 @@ class DiagnosticsScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: SkynetTheme.glassCard(
-                  borderColor: report.captivePortalDetected || report.dpiSuspected
-                      ? SkynetTheme.amber.withValues(alpha: 0.6)
-                      : SkynetTheme.cyan.withValues(alpha: 0.45),
+                  borderColor:
+                      report.captivePortalDetected || report.dpiSuspected
+                          ? SkynetTheme.amber.withValues(alpha: 0.6)
+                          : SkynetTheme.cyan.withValues(alpha: 0.45),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.analytics_outlined,
                           color: SkynetTheme.cyan,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'NETWORK VERDICT',
+                          'DIAGNOSIS',
                           style: SkynetTheme.mono(
                             size: 11,
                             weight: FontWeight.w700,
@@ -144,7 +155,7 @@ class DiagnosticsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Recommended Strategy: ${report.recommendedMode}',
+                      'Best Disguise: ${report.recommendedMode}',
                       style: SkynetTheme.mono(
                         size: 12,
                         color: SkynetTheme.emerald,
@@ -156,7 +167,6 @@ class DiagnosticsScreen extends StatelessWidget {
 
               const SizedBox(height: 14),
 
-              // 5-Stage Probe List
               ...report.steps.map((step) {
                 final color = _stepColor(step.status);
                 return Container(
@@ -224,105 +234,136 @@ class DiagnosticsScreen extends StatelessWidget {
                 );
               }),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // Live Engine Telemetry Console
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'LIVE ENGINE LOGS (${ctrl.logs.length})',
-                    style: SkynetTheme.mono(
-                      size: 11.5,
-                      weight: FontWeight.w700,
-                      color: SkynetTheme.textMuted,
-                      letterSpacing: 1.2,
+              if (!isOperator)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () =>
+                        setState(() => _showNerdLogs = !_showNerdLogs),
+                    icon: Icon(
+                      _showNerdLogs
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.terminal_rounded,
+                      size: 17,
+                      color: SkynetTheme.textSecondary,
+                    ),
+                    label: Text(
+                      _showNerdLogs
+                          ? 'Hide Technical Console'
+                          : 'Show Technical Console (For Host / Nerds)',
+                      style: SkynetTheme.display(
+                        size: 13,
+                        color: SkynetTheme.textSecondary,
+                      ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: () {
-                          final text = ctrl.logs
-                              .map(
-                                (l) =>
-                                    '[${l.timestamp.toIso8601String()}] [${l.tag}] ${l.message}',
-                              )
-                              .join('\n');
-                          Clipboard.setData(ClipboardData(text: text));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Copied engine logs!')),
-                          );
-                        },
-                        icon: const Icon(Icons.copy_rounded, size: 15),
-                        label: const Text('Copy'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => ctrl.clearLogs(),
-                        icon: const Icon(Icons.cleaning_services_rounded, size: 15),
-                        label: const Text('Wipe'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                height: 240,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: SkynetTheme.bgVoid,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: SkynetTheme.borderSubtle),
                 ),
-                child: ctrl.logs.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No logs yet. Zero-Trace mode keeps session history ephemeral.',
-                          style: SkynetTheme.mono(
-                            size: 12,
-                            color: SkynetTheme.textMuted,
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: ctrl.logs.length,
-                        itemBuilder: (_, idx) {
-                          final entry = ctrl.logs[idx];
-                          final t = entry.timestamp;
-                          final hhmmss =
-                              '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: RichText(
-                              text: TextSpan(
-                                style: SkynetTheme.mono(
-                                  size: 11.5,
-                                  height: 1.4,
-                                  color: SkynetTheme.textPrimary,
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: '$hhmmss ',
-                                    style: const TextStyle(
-                                      color: SkynetTheme.textMuted,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: '[${entry.tag}] ',
-                                    style: TextStyle(
-                                      color: _logColor(entry.level),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  TextSpan(text: entry.message),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+
+              if (showLogs) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'LIVE ENGINE LOGS (${ctrl.logs.length})',
+                      style: SkynetTheme.mono(
+                        size: 11.5,
+                        weight: FontWeight.w700,
+                        color: SkynetTheme.textMuted,
+                        letterSpacing: 1.2,
                       ),
-              ),
+                    ),
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: () {
+                            final text = ctrl.logs
+                                .map(
+                                  (l) =>
+                                      '[${l.timestamp.toIso8601String()}] [${l.tag}] ${l.message}',
+                                )
+                                .join('\n');
+                            Clipboard.setData(ClipboardData(text: text));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Copied logs for your host!'),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.copy_rounded, size: 15),
+                          label: const Text('Copy'),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => ctrl.clearLogs(),
+                          icon: const Icon(
+                            Icons.cleaning_services_rounded,
+                            size: 15,
+                          ),
+                          label: const Text('Wipe'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  height: 230,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: SkynetTheme.bgVoid,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: SkynetTheme.borderSubtle),
+                  ),
+                  child: ctrl.logs.isEmpty
+                      ? Center(
+                          child: Text(
+                            'Zero-Trace Mode: session logs stay clean.',
+                            style: SkynetTheme.mono(
+                              size: 12,
+                              color: SkynetTheme.textMuted,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: ctrl.logs.length,
+                          itemBuilder: (_, idx) {
+                            final entry = ctrl.logs[idx];
+                            final t = entry.timestamp;
+                            final hhmmss =
+                                '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: RichText(
+                                text: TextSpan(
+                                  style: SkynetTheme.mono(
+                                    size: 11.5,
+                                    height: 1.4,
+                                    color: SkynetTheme.textPrimary,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: '$hhmmss ',
+                                      style: TextStyle(
+                                        color: SkynetTheme.textMuted,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: '[${entry.tag}] ',
+                                      style: TextStyle(
+                                        color: _logColor(entry.level),
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    TextSpan(text: entry.message),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
             ],
           ),
         ),

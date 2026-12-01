@@ -29,12 +29,12 @@ class SettingsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Security & Stealth Settings',
+                'Style, Privacy & Controls',
                 style: SkynetTheme.display(size: 24, weight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
               Text(
-                'Hardened anti-leak controls, encrypted DNS-over-HTTPS, and adaptive failover tuning.',
+                'Customize your look, companion personality, and campus stealth protection.',
                 style: SkynetTheme.display(
                   size: 13.5,
                   weight: FontWeight.w400,
@@ -43,134 +43,98 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // Adaptive Stealth Section
+              // 1. Live Theme Switcher (Default = Matrix Ghost Black & Green!)
               _SectionCard(
-                title: 'STEALTH & ANTI-BLOCK INTELLIGENCE',
+                title: 'VISUAL THEME PALETTE',
                 children: [
-                  _ToggleRow(
-                    title: 'Auto-Mutate When Blocked',
-                    subtitle:
-                        'Automatically switch ports, Clean IPs, and TLS fragmentation if campus DPI resets the tunnel',
-                    value: s.autoMutateOnBlock,
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(autoMutateOnBlock: v)),
-                  ),
-                  const Divider(height: 18),
-                  _ToggleRow(
-                    title: 'Zero-Trace Privacy Hygiene',
-                    subtitle:
-                        'Wipe runtime logs & overwrite config keys (0600) immediately on disconnect',
-                    value: ctrl.zeroTraceMode,
-                    onChanged: ctrl.setZeroTraceMode,
-                  ),
-                  const Divider(height: 18),
-                  _ToggleRow(
-                    title: 'Strict Kill Switch & WebRTC/STUN Guard',
-                    subtitle:
-                        'Blocks plaintext STUN/WebRTC IP leaks and enforces strict TUN routing',
-                    value: s.enableStrictKillSwitch,
-                    onChanged: (v) => ctrl
-                        .updateSettings(s.copyWith(enableStrictKillSwitch: v)),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 14),
-
-              // Tunnel Driver Mode (Desktop)
-              if (!Platform.isAndroid) ...[
-                _SectionCard(
-                  title: 'TUNNEL DRIVER MODE',
-                  children: [
-                    _RadioOption<TunnelDriverMode>(
-                      value: TunnelDriverMode.systemProxy,
-                      groupValue: s.tunnelMode,
-                      title: 'Zero-Admin System Proxy (Recommended)',
-                      subtitle:
-                          'Works without Administrator/Root password. Routes browsers & apps cleanly via 127.0.0.1:${s.mixedPort}.',
-                      onChanged: (v) =>
-                          ctrl.updateSettings(s.copyWith(tunnelMode: v)),
-                    ),
-                    const SizedBox(height: 8),
-                    _RadioOption<TunnelDriverMode>(
-                      value: TunnelDriverMode.tunFullDevice,
-                      groupValue: s.tunnelMode,
-                      title: 'Full-Device Virtual TUN Adapter',
-                      subtitle:
-                          'Captures 100% of OS traffic (games, CLI, terminals). Requires Admin on Windows or sudo on Linux.',
-                      onChanged: (v) =>
-                          ctrl.updateSettings(s.copyWith(tunnelMode: v)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-              ],
-
-              // Routing Mode
-              _SectionCard(
-                title: 'CAMPUS ROUTING POLICY',
-                children: [
-                  _RadioOption<RoutingMode>(
-                    value: RoutingMode.bypassLan,
-                    groupValue: s.routingMode,
-                    title: 'Bypass Local LAN & Campus Wi-Fi Gateway',
-                    subtitle:
-                        'Tunnels all internet traffic while keeping local 10.x/192.168.x portals & printers reachable.',
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(routingMode: v)),
-                  ),
-                  const SizedBox(height: 8),
-                  _RadioOption<RoutingMode>(
-                    value: RoutingMode.splitCampus,
-                    groupValue: s.routingMode,
-                    title: 'Split Campus Intranet (.edu / .ac.* Direct)',
-                    subtitle:
-                        'Keeps university LMS/exam portals direct while cloaking all external internet traffic.',
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(routingMode: v)),
-                  ),
-                  const SizedBox(height: 8),
-                  _RadioOption<RoutingMode>(
-                    value: RoutingMode.global,
-                    groupValue: s.routingMode,
-                    title: 'Global Maximum Cloaking',
-                    subtitle:
-                        'Forces 100% of traffic through the encrypted stealth tunnel.',
-                    onChanged: (v) =>
-                        ctrl.updateSettings(s.copyWith(routingMode: v)),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 14),
-
-              // Encrypted DNS
-              _SectionCard(
-                title: 'ENCRYPTED DNS-OVER-HTTPS (ZERO DNS LEAKS)',
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _dohOptions.entries.map((entry) {
-                      final selected = s.dohServer == entry.value;
-                      return ChoiceChip(
-                        label: Text(entry.key),
-                        selected: selected,
-                        selectedColor: SkynetTheme.emerald.withValues(alpha: 0.2),
-                        backgroundColor: SkynetTheme.bgSurface,
-                        side: BorderSide(
-                          color: selected
-                              ? SkynetTheme.emerald
-                              : SkynetTheme.borderSubtle,
+                  GridView.count(
+                    crossAxisCount:
+                        MediaQuery.of(context).size.width >= 600 ? 4 : 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1.75,
+                    children: SkynetPalette.all.map((palette) {
+                      final selected = s.themePreset == palette.id;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => ctrl.setThemePreset(palette.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: palette.bgVoid,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected
+                                  ? palette.primary
+                                  : palette.borderSubtle,
+                              width: selected ? 1.8 : 1.0,
+                            ),
+                            boxShadow: selected
+                                ? [
+                                    BoxShadow(
+                                      color: palette.primary
+                                          .withValues(alpha: 0.25),
+                                      blurRadius: 14,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: palette.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: palette.secondary,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (selected)
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 16,
+                                      color: palette.primary,
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                palette.name,
+                                style: SkynetTheme.display(
+                                  size: 13.5,
+                                  weight: FontWeight.w700,
+                                  color: palette.textPrimary,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                palette.tagline,
+                                style: SkynetTheme.mono(
+                                  size: 9.5,
+                                  color: palette.textSecondary,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
-                        labelStyle: SkynetTheme.mono(
-                          size: 11.5,
-                          color: selected
-                              ? SkynetTheme.emerald
-                              : SkynetTheme.textSecondary,
-                        ),
-                        onSelected: (_) => ctrl
-                            .updateSettings(s.copyWith(dohServer: entry.value)),
                       );
                     }).toList(),
                   ),
@@ -179,56 +143,189 @@ class SettingsScreen extends StatelessWidget {
 
               const SizedBox(height: 14),
 
-              // Core Engine Panel
+              // 2. Personality & Companion
               _SectionCard(
-                title: 'OPEN-SOURCE VPN ENGINE (sing-box)',
+                title: 'COMPANION & EXPERIENCE',
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        ctrl.coreInstalled
-                            ? Icons.verified_rounded
-                            : Icons.warning_amber_rounded,
-                        color: ctrl.coreInstalled
-                            ? SkynetTheme.emerald
-                            : SkynetTheme.amber,
+                  _ToggleRow(
+                    title: 'Nyx the Stealth Chameleon & Wordplay',
+                    subtitle:
+                        'Shows animated Nyx mascot and witty campus status quips on the Shield screen',
+                    value: s.showCompanionMascot,
+                    onChanged: (v) => ctrl.updateSettings(
+                      s.copyWith(showCompanionMascot: v),
+                    ),
+                  ),
+                  const Divider(height: 18),
+                  _ToggleRow(
+                    title: 'Auto-Dodge Campus Blocks',
+                    subtitle:
+                        'Automatically switches disguises and syncs fresh routes if campus Wi-Fi blocks a port',
+                    value: s.autoMutateOnBlock,
+                    onChanged: (v) => ctrl.updateSettings(
+                      s.copyWith(autoMutateOnBlock: v),
+                    ),
+                  ),
+                  const Divider(height: 18),
+                  _ToggleRow(
+                    title: 'Zero-Trace Privacy Hygiene',
+                    subtitle:
+                        'Automatically shreds temporary keys & session logs the instant you disconnect',
+                    value: ctrl.zeroTraceMode,
+                    onChanged: ctrl.setZeroTraceMode,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // 3. Campus Routing Policy (Friendly Language!)
+              _SectionCard(
+                title: 'HOW SHOULD CAMPUS APPS WORK?',
+                children: [
+                  _RadioOption<RoutingMode>(
+                    value: RoutingMode.bypassLan,
+                    groupValue: s.routingMode,
+                    title: 'Smart Default (Cloak Internet + Keep Wi-Fi Login)',
+                    subtitle:
+                        'Hides 100% of your web & app traffic while still letting local Wi-Fi login & printers work.',
+                    onChanged: (v) =>
+                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+                  ),
+                  const SizedBox(height: 8),
+                  _RadioOption<RoutingMode>(
+                    value: RoutingMode.splitCampus,
+                    groupValue: s.routingMode,
+                    title: 'Keep University Portals (.edu / .ac.*) Direct',
+                    subtitle:
+                        'Great if your college attendance or exam portal requires a campus IP while everything else stays cloaked.',
+                    onChanged: (v) =>
+                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+                  ),
+                  const SizedBox(height: 8),
+                  _RadioOption<RoutingMode>(
+                    value: RoutingMode.global,
+                    groupValue: s.routingMode,
+                    title: 'Total Blackout Cloak (100% Everything)',
+                    subtitle:
+                        'Routes every single packet through the encrypted stealth tunnel.',
+                    onChanged: (v) =>
+                        ctrl.updateSettings(s.copyWith(routingMode: v)),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // 4. Operator / Host Unlock Card
+              _SectionCard(
+                title: 'HOST & OPERATOR CONTROLS',
+                children: [
+                  _ToggleRow(
+                    title: 'Host / Operator Mode (For Server Admins)',
+                    subtitle:
+                        'Unlocks the Free Server & Friend Pass Generator, raw route inspector, and Anti-Block Lab',
+                    value: s.operatorMode,
+                    onChanged: (v) =>
+                        ctrl.updateSettings(s.copyWith(operatorMode: v)),
+                  ),
+                  if (s.operatorMode) ...[
+                    const Divider(height: 20),
+                    _ToggleRow(
+                      title: 'Strict Kill Switch & WebRTC/STUN Guard',
+                      subtitle:
+                          'Blocks plaintext STUN/WebRTC IP leaks and enforces strict TUN routing',
+                      value: s.enableStrictKillSwitch,
+                      onChanged: (v) => ctrl.updateSettings(
+                        s.copyWith(enableStrictKillSwitch: v),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          ctrl.coreStatusText,
-                          style: SkynetTheme.mono(
-                            size: 11.5,
-                            color: SkynetTheme.textSecondary,
-                          ),
-                        ),
+                    ),
+                    if (!Platform.isAndroid) ...[
+                      const SizedBox(height: 14),
+                      _RadioOption<TunnelDriverMode>(
+                        value: TunnelDriverMode.systemProxy,
+                        groupValue: s.tunnelMode,
+                        title: 'Zero-Admin System Proxy (Default)',
+                        subtitle:
+                            'No admin/root password needed. Routes via 127.0.0.1:${s.mixedPort}.',
+                        onChanged: (v) =>
+                            ctrl.updateSettings(s.copyWith(tunnelMode: v)),
+                      ),
+                      const SizedBox(height: 8),
+                      _RadioOption<TunnelDriverMode>(
+                        value: TunnelDriverMode.tunFullDevice,
+                        groupValue: s.tunnelMode,
+                        title: 'Full-Device Virtual TUN Adapter',
+                        subtitle:
+                            'Captures 100% of OS traffic (games, CLI). Requires Admin/sudo.',
+                        onChanged: (v) =>
+                            ctrl.updateSettings(s.copyWith(tunnelMode: v)),
                       ),
                     ],
-                  ),
-                  if (!Platform.isAndroid) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        ElevatedButton.icon(
-                          onPressed: ctrl.isDownloadingCore
-                              ? null
-                              : () => ctrl.downloadCoreEngine(),
-                          icon: const Icon(Icons.download_rounded, size: 17),
-                          label: Text(
-                            ctrl.isDownloadingCore
-                                ? 'Downloading...'
-                                : (ctrl.coreInstalled
-                                    ? 'Reinstall / Update Core'
-                                    : 'Auto-Download sing-box'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        OutlinedButton(
-                          onPressed: () => ctrl.refreshCoreStatus(),
-                          child: const Text('Recheck'),
-                        ),
-                      ],
+                    const SizedBox(height: 14),
+                    Text(
+                      'ENCRYPTED DNS PROVIDER (DoH)',
+                      style: SkynetTheme.mono(
+                        size: 10.5,
+                        weight: FontWeight.w700,
+                        color: SkynetTheme.textMuted,
+                      ),
                     ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _dohOptions.entries.map((entry) {
+                        final selected = s.dohServer == entry.value;
+                        return ChoiceChip(
+                          label: Text(entry.key),
+                          selected: selected,
+                          selectedColor:
+                              SkynetTheme.emerald.withValues(alpha: 0.2),
+                          backgroundColor: SkynetTheme.bgSurface,
+                          side: BorderSide(
+                            color: selected
+                                ? SkynetTheme.emerald
+                                : SkynetTheme.borderSubtle,
+                          ),
+                          labelStyle: SkynetTheme.mono(
+                            size: 11.5,
+                            color: selected
+                                ? SkynetTheme.emerald
+                                : SkynetTheme.textSecondary,
+                          ),
+                          onSelected: (_) => ctrl.updateSettings(
+                            s.copyWith(dohServer: entry.value),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    if (!Platform.isAndroid) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              ctrl.coreStatusText,
+                              style: SkynetTheme.mono(
+                                size: 11,
+                                color: SkynetTheme.textSecondary,
+                              ),
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: ctrl.isDownloadingCore
+                                ? null
+                                : () => ctrl.downloadCoreEngine(),
+                            child: Text(
+                              ctrl.isDownloadingCore
+                                  ? 'Updating...'
+                                  : 'Update Core',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ],
               ),

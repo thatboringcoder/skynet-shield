@@ -16,32 +16,62 @@ class SkynetAppShell extends StatefulWidget {
 }
 
 class _SkynetAppShellState extends State<SkynetAppShell> {
-  int _index = 0;
+  String _activeTabId = 'shield';
 
-  static const _destinations = [
-    _NavItem('Shield', Icons.shield_outlined, Icons.shield_rounded),
-    _NavItem('Routes', Icons.hub_outlined, Icons.hub_rounded),
-    _NavItem('Probe', Icons.radar_outlined, Icons.radar_rounded),
-    _NavItem('Free Setup', Icons.rocket_launch_outlined, Icons.rocket_launch_rounded),
-    _NavItem('Settings', Icons.tune_outlined, Icons.tune_rounded),
+  static const _consumerTabs = [
+    _NavItem('shield', 'Shield', Icons.shield_outlined, Icons.shield_rounded),
+    _NavItem(
+      'probe',
+      'Wi-Fi Doctor',
+      Icons.radar_outlined,
+      Icons.radar_rounded,
+    ),
+    _NavItem('settings', 'Style & Prefs', Icons.tune_outlined, Icons.tune_rounded),
   ];
 
-  void _goToTab(int next) {
-    if (next == _index) return;
-    setState(() => _index = next);
+  static const _operatorTabs = [
+    _NavItem('shield', 'Shield', Icons.shield_outlined, Icons.shield_rounded),
+    _NavItem('routes', 'Routes', Icons.hub_outlined, Icons.hub_rounded),
+    _NavItem('probe', 'Probe', Icons.radar_outlined, Icons.radar_rounded),
+    _NavItem(
+      'host',
+      'Host Admin',
+      Icons.admin_panel_settings_outlined,
+      Icons.admin_panel_settings_rounded,
+    ),
+    _NavItem('settings', 'Settings', Icons.tune_outlined, Icons.tune_rounded),
+  ];
+
+  void _goToId(String id) {
+    if (id == _activeTabId) return;
+    setState(() => _activeTabId = id);
   }
 
-  Widget _buildPage() {
-    switch (_index) {
-      case 0:
-        return HomeScreen(onNavigateTab: _goToTab);
-      case 1:
+  Widget _buildPage(bool isOperator) {
+    final effectiveId = (!isOperator &&
+            (_activeTabId == 'routes' || _activeTabId == 'host'))
+        ? 'shield'
+        : _activeTabId;
+
+    switch (effectiveId) {
+      case 'shield':
+        return HomeScreen(
+          onNavigateTab: (idx) {
+            final tabs = isOperator ? _operatorTabs : _consumerTabs;
+            if (idx >= 0 && idx < tabs.length) {
+              _goToId(tabs[idx].id);
+            }
+          },
+          onOpenHostSetup: () => _goToId('host'),
+          onOpenProbe: () => _goToId('probe'),
+        );
+      case 'routes':
         return const ProfilesScreen();
-      case 2:
+      case 'probe':
         return const DiagnosticsScreen();
-      case 3:
-        return FreeSetupScreen(onProfileCreated: () => _goToTab(0));
-      case 4:
+      case 'host':
+        return FreeSetupScreen(onProfileCreated: () => _goToId('shield'));
+      case 'settings':
       default:
         return const SettingsScreen();
     }
@@ -51,6 +81,11 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 820;
     final ctrl = context.watch<AdaptiveController>();
+    final isOperator = ctrl.settings.operatorMode;
+    final tabs = isOperator ? _operatorTabs : _consumerTabs;
+    final currentId = tabs.any((t) => t.id == _activeTabId)
+        ? _activeTabId
+        : 'shield';
 
     final body = AnimatedSwitcher(
       duration: const Duration(milliseconds: 240),
@@ -67,8 +102,8 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
         ),
       ),
       child: KeyedSubtree(
-        key: ValueKey(_index),
-        child: _buildPage(),
+        key: ValueKey('$currentId-${ctrl.settings.themePreset.name}'),
+        child: _buildPage(isOperator),
       ),
     );
 
@@ -76,10 +111,10 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
       return Scaffold(
         body: Row(
           children: [
-            // Desktop Obsidian Navigation Rail (Windows / Linux)
+            // Desktop Sidebar Rail (Windows / Linux)
             Container(
-              width: 214,
-              decoration: const BoxDecoration(
+              width: 218,
+              decoration: BoxDecoration(
                 color: SkynetTheme.bgSurface,
                 border: Border(
                   right: BorderSide(color: SkynetTheme.borderSubtle),
@@ -113,7 +148,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                                     color: (ctrl.isConnected
                                             ? SkynetTheme.emerald
                                             : SkynetTheme.cyan)
-                                        .withValues(alpha: 0.6),
+                                        .withValues(alpha: 0.65),
                                     blurRadius: 10,
                                   ),
                                 ],
@@ -132,14 +167,13 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                         ),
                       ),
                       const SizedBox(height: 28),
-                      ...List.generate(_destinations.length, (i) {
-                        final item = _destinations[i];
-                        final active = _index == i;
+                      ...tabs.map((item) {
+                        final active = currentId == item.id;
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(13),
-                            onTap: () => _goToTab(i),
+                            onTap: () => _goToId(item.id),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
                               padding: const EdgeInsets.symmetric(
@@ -148,7 +182,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                               ),
                               decoration: BoxDecoration(
                                 color: active
-                                    ? SkynetTheme.cyan.withValues(alpha: 0.12)
+                                    ? SkynetTheme.cyan.withValues(alpha: 0.13)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(13),
                                 border: Border.all(
@@ -167,16 +201,18 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                                         : SkynetTheme.textMuted,
                                   ),
                                   const SizedBox(width: 12),
-                                  Text(
-                                    item.label,
-                                    style: SkynetTheme.display(
-                                      size: 14,
-                                      weight: active
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                      color: active
-                                          ? SkynetTheme.textPrimary
-                                          : SkynetTheme.textSecondary,
+                                  Expanded(
+                                    child: Text(
+                                      item.label,
+                                      style: SkynetTheme.display(
+                                        size: 14,
+                                        weight: active
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: active
+                                            ? SkynetTheme.textPrimary
+                                            : SkynetTheme.textSecondary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -197,7 +233,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              ctrl.isConnected ? 'TUNNEL LOCKED' : 'ENGINE READY',
+                              ctrl.isConnected ? 'GHOST ACTIVE' : 'CLOAK READY',
                               style: SkynetTheme.mono(
                                 size: 10,
                                 weight: FontWeight.w700,
@@ -209,7 +245,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Local Mixed Proxy\n127.0.0.1:${ctrl.settings.mixedPort}',
+                              SkynetTheme.palette.name,
                               style: SkynetTheme.mono(
                                 size: 11,
                                 color: SkynetTheme.textMuted,
@@ -229,7 +265,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
       );
     }
 
-    // Mobile / Android Obsidian Floating Pill Bottom Bar
+    // Mobile / Android Floating Pill Bottom Bar
     return Scaffold(
       body: SafeArea(child: body),
       bottomNavigationBar: SafeArea(
@@ -242,7 +278,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
             border: Border.all(color: SkynetTheme.borderGlow),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
+                color: Colors.black.withValues(alpha: 0.55),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
@@ -250,13 +286,12 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(_destinations.length, (i) {
-              final item = _destinations[i];
-              final active = _index == i;
+            children: tabs.map((item) {
+              final active = currentId == item.id;
               return Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  onTap: () => _goToTab(i),
+                  onTap: () => _goToId(item.id),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -293,7 +328,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                   ),
                 ),
               );
-            }),
+            }).toList(),
           ),
         ),
       ),
@@ -302,9 +337,10 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
 }
 
 class _NavItem {
+  final String id;
   final String label;
   final IconData icon;
   final IconData activeIcon;
 
-  const _NavItem(this.label, this.icon, this.activeIcon);
+  const _NavItem(this.id, this.label, this.icon, this.activeIcon);
 }

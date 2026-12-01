@@ -27,7 +27,6 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
       case ErrorSeverity.warning:
         return SkynetTheme.amber;
       case ErrorSeverity.blocked:
-        return SkynetTheme.crimson;
       case ErrorSeverity.critical:
         return SkynetTheme.crimson;
     }
@@ -39,9 +38,9 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
     final color = _severityColor;
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: SkynetTheme.bgSurface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         border: Border(top: BorderSide(color: SkynetTheme.borderGlow)),
       ),
       padding: const EdgeInsets.fromLTRB(22, 12, 22, 26),
@@ -132,7 +131,7 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.biotech_rounded,
                       size: 18,
                       color: SkynetTheme.cyan,
@@ -143,7 +142,7 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'EXACT ROOT CAUSE',
+                            'WHAT HAPPENED BEHIND THE SCENES',
                             style: SkynetTheme.mono(
                               size: 10,
                               weight: FontWeight.w700,
@@ -177,7 +176,8 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
                   label: Text(err.fixButtonLabel),
                 ),
               ),
-              if (err.secondaryFix != null && err.secondaryButtonLabel != null) ...[
+              if (err.secondaryFix != null &&
+                  err.secondaryButtonLabel != null) ...[
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
@@ -195,7 +195,8 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TextButton.icon(
-                    onPressed: () => setState(() => _showRawLog = !_showRawLog),
+                    onPressed: () =>
+                        setState(() => _showRawLog = !_showRawLog),
                     icon: Icon(
                       _showRawLog
                           ? Icons.keyboard_arrow_up_rounded
@@ -204,7 +205,7 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
                       color: SkynetTheme.textSecondary,
                     ),
                     label: Text(
-                      _showRawLog ? 'Hide Raw Engine Log' : 'Show Exact Engine Log',
+                      _showRawLog ? 'Hide Nerd Details' : 'Details for Nerds',
                       style: SkynetTheme.display(
                         size: 13,
                         color: SkynetTheme.textSecondary,
@@ -218,17 +219,19 @@ class _ErrorDiagnosisSheetState extends State<ErrorDiagnosisSheet> {
                       );
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Copied full diagnostic report to clipboard'),
+                          content: Text(
+                            'Copied report — send it to your host if you need a hand!',
+                          ),
                         ),
                       );
                     },
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.copy_rounded,
                       size: 15,
                       color: SkynetTheme.cyan,
                     ),
                     label: Text(
-                      'Copy Report',
+                      'Copy for Host',
                       style: SkynetTheme.display(
                         size: 13,
                         color: SkynetTheme.cyan,
