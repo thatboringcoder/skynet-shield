@@ -1,17 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/engine/adaptive_controller.dart';
-import '../../core/models/diagnostic_error.dart';
-import '../../core/theme/app_theme.dart';
-import 'widgets/connection_flow_hero.dart';
-import 'widgets/error_diagnosis_sheet.dart';
-import 'widgets/mutation_drawer.dart';
 
-/// Breathable, spacious, calm Home Screen featuring the sketch-inspired
-/// `[Campus Wi-Fi]  - - -  [Red Lock / Skynet Shield]  - - -  [Your Device]`
-/// centerpiece animation, clean metrics, and 1-tap Access Pass / Route switching.
-class HomeScreen extends StatefulWidget {
+/// Consumer-facing home. Configuration and diagnostics live outside this view.
+class HomeScreen extends StatelessWidget {
   final VoidCallback onOpenSelfHost;
   final VoidCallback onOpenSpeedAndCheck;
 
@@ -22,567 +14,160 @@ class HomeScreen extends StatefulWidget {
   });
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  bool _activatingPass = false;
-  bool _showManualPaste = false;
-  final _manualPassCtrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _manualPassCtrl.dispose();
-    super.dispose();
-  }
-
-  String _formatDuration(Duration d) {
-    final h = d.inHours.toString().padLeft(2, '0');
-    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$h:$m:$s';
-  }
-
-  String _formatRate(double kbps) {
-    if (kbps >= 1024) {
-      return '${(kbps / 1024).toStringAsFixed(1)} MB/s';
-    }
-    return '${kbps.toStringAsFixed(0)} KB/s';
-  }
-
-  Future<void> _pastePass(AdaptiveController ctrl) async {
-    setState(() => _activatingPass = true);
-    try {
-      final clip = await Clipboard.getData(Clipboard.kTextPlain);
-      final raw = clip?.text?.trim() ?? '';
-      if (raw.isEmpty) {
-        setState(() => _showManualPaste = true);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Clipboard is empty — copy your Access Pass first.'),
-            ),
-          );
-        }
-        return;
-      }
-      await ctrl.activateAccessPass(raw);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pass added. Tap the lock to connect.')),
-        );
-      }
-    } catch (e) {
-      setState(() => _showManualPaste = true);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: SkynetTheme.crimson,
-            content: Text('Couldn\'t read that pass: $e'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _activatingPass = false);
-    }
-  }
-
-  Future<void> _submitManualPass(AdaptiveController ctrl) async {
-    final raw = _manualPassCtrl.text.trim();
-    if (raw.isEmpty) return;
-    setState(() => _activatingPass = true);
-    try {
-      await ctrl.activateAccessPass(raw);
-      _manualPassCtrl.clear();
-      setState(() => _showManualPaste = false);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: SkynetTheme.crimson,
-            content: Text('Invalid pass: $e'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _activatingPass = false);
-    }
-  }
-
-  void _handleFixAction(
-    BuildContext context,
-    AdaptiveController ctrl,
-    SkynetFixAction action,
-  ) {
-    if (action == SkynetFixAction.openSetupWizard) {
-      widget.onOpenSelfHost();
-      return;
-    }
-    if (action == SkynetFixAction.runDiagnostics) {
-      widget.onOpenSpeedAndCheck();
-      ctrl.runNetworkProbe();
-      return;
-    }
-    if (action == SkynetFixAction.openCaptivePortal) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Reconnect to your college 802.1X Wi-Fi with your ID & password first.',
-          ),
-        ),
-      );
-      return;
-    }
-    ctrl.executeErrorFix(action);
-  }
-
-  void _openErrorSheet(BuildContext context, AdaptiveController ctrl) {
-    final err = ctrl.lastError;
-    if (err == null) return;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ErrorDiagnosisSheet(
-        error: err,
-        onExecuteFix: (action) => _handleFixAction(context, ctrl, action),
-      ),
-    );
-  }
-
-  void _openMutationLab(BuildContext context, AdaptiveController ctrl) {
-    if (ctrl.selectedProfile == null) return;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => MutationLabSheet(controller: ctrl),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<AdaptiveController>();
-    final profile = ctrl.selectedProfile;
-    final err = ctrl.lastError;
+    final connected = ctrl.isConnected;
+    final busy = ctrl.isBusy;
+    final ready = ctrl.selectedProfile != null;
+    final failed = ctrl.lastError != null && !connected && !busy;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final duration = reduceMotion ? Duration.zero : const Duration(milliseconds: 850);
+    final headline = connected ? 'Connected' : busy ? 'Connecting' : failed ? 'Connection unavailable' : 'Ready when you are';
+    final detail = connected
+        ? 'Your VPN connection is active.'
+        : busy
+            ? 'Establishing a secure connection.'
+            : !ready
+                ? 'A service profile is required before you can connect.'
+                : failed
+                    ? 'Check your connection and try again.'
+                    : 'Connect to your VPN with one tap.';
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 32),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
+          constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Minimal Airy Top Bar
-              Row(
-                children: [
-                  Text(
-                    'Skynet Shield',
-                    style: SkynetTheme.display(
-                      size: 20,
-                      weight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const Spacer(),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(99),
-                    onTap: widget.onOpenSpeedAndCheck,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: SkynetTheme.bgSurface,
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: SkynetTheme.borderSubtle),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.speed_rounded,
-                            size: 15,
-                            color: SkynetTheme.cyan,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Speed Test',
-                            style: SkynetTheme.display(
-                              size: 12.5,
-                              weight: FontWeight.w600,
-                              color: SkynetTheme.textPrimary,
-                            ),
-                          ),
-                        ],
+              Text('skynet.', style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w600, letterSpacing: -1.4,
+              )),
+              const SizedBox(height: 6),
+              Text('Private connectivity', style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 30),
+              Semantics(
+                excludeSemantics: true,
+                child: RepaintBoundary(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(30),
+                    child: SizedBox(
+                      height: 255,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: connected ? 1 : busy ? .5 : 0),
+                        duration: duration,
+                        curve: Curves.easeInOutCubic,
+                        builder: (context, progress, child) => CustomPaint(
+                          painter: _CloudscapePainter(progress),
+                          child: child,
+                        ),
+                        child: Center(child: Icon(
+                          connected ? Icons.lock_outline_rounded : Icons.cloud_outlined,
+                          color: const Color(0xff263949), size: 45,
+                        )),
                       ),
                     ),
                   ),
-                ],
-              ),
-
-              const SizedBox(height: 40),
-
-              // Spacious Hero Stage: Wi-Fi - - - [Red Lock / Green Shield] - - - Device
-              Center(
-                child: ConnectionFlowHero(
-                  phase: ctrl.phase,
-                  onTap: ctrl.toggleShield,
                 ),
               ),
-
-              const SizedBox(height: 22),
-
-              // Casual, Clean Status Headline
-              Center(
+              const SizedBox(height: 32),
+              Semantics(
+                liveRegion: true,
                 child: Column(
                   children: [
                     AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 240),
-                      child: Text(
-                        ctrl.statusHeadline,
-                        key: ValueKey(ctrl.statusHeadline),
+                      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
+                      child: Text(headline, key: ValueKey(headline),
                         textAlign: TextAlign.center,
-                        style: SkynetTheme.display(
-                          size: 26,
-                          weight: FontWeight.w700,
-                          color: ctrl.isConnected
-                              ? SkynetTheme.cyan
-                              : SkynetTheme.textPrimary,
-                        ),
-                      ),
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w600, letterSpacing: -.6,
+                        )),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      ctrl.statusDetail,
-                      textAlign: TextAlign.center,
-                      style: SkynetTheme.display(
-                        size: 14,
-                        weight: FontWeight.w400,
-                        color: SkynetTheme.textSecondary,
-                      ),
-                    ),
+                    const SizedBox(height: 8),
+                    Text(detail, textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 32),
-
-              // Breathable Inline Telemetry Strip
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 18,
+              const SizedBox(height: 26),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(58),
+                  backgroundColor: const Color(0xffb9d9e6),
+                  foregroundColor: const Color(0xff162b38),
+                  shape: const StadiumBorder(),
                 ),
-                decoration: SkynetTheme.glassCard(),
-                child: Row(
+                onPressed: busy || !ready ? null : ctrl.toggleShield,
+                child: Text(busy ? 'Connecting…' : connected ? 'Disconnect' : 'Connect',
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 22),
+              if (ready)
+                Row(
                   children: [
-                    Expanded(
-                      child: _InlineStat(
-                        label: 'Session',
-                        value: _formatDuration(ctrl.uptime),
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      height: 30,
-                      color: SkynetTheme.borderSubtle,
-                    ),
-                    Expanded(
-                      child: _InlineStat(
-                        label: 'Ping',
-                        value: ctrl.verifiedPingMs != null
-                            ? '${ctrl.verifiedPingMs} ms'
-                            : '--',
-                      ),
-                    ),
-                    Container(
-                      width: 1,
-                      height: 30,
-                      color: SkynetTheme.borderSubtle,
-                    ),
-                    Expanded(
-                      child: _InlineStat(
-                        label: 'Traffic',
-                        value: ctrl.isConnected
-                            ? '↓ ${_formatRate(ctrl.currentDownKbps)}'
-                            : 'Idle',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Friendly Error Card (only when needed)
-              if (err != null) ...[
-                const SizedBox(height: 22),
-                InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => _openErrorSheet(context, ctrl),
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: SkynetTheme.crimson.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: SkynetTheme.crimson.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Column(
+                    const Icon(Icons.public_rounded, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              color: SkynetTheme.crimson,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                err.title,
-                                style: SkynetTheme.display(
-                                  size: 15,
-                                  weight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          err.plainExplanation,
-                          style: SkynetTheme.display(
-                            size: 13.5,
-                            weight: FontWeight.w400,
-                            color: SkynetTheme.textSecondary,
-                            height: 1.45,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 8,
-                          children: [
-                            ElevatedButton(
-                              onPressed: () => _handleFixAction(
-                                context,
-                                ctrl,
-                                err.recommendedFix,
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: SkynetTheme.crimson,
-                                foregroundColor: Colors.white,
-                              ),
-                              child: Text(err.fixButtonLabel),
-                            ),
-                            TextButton(
-                              onPressed: () => _openErrorSheet(context, ctrl),
-                              child: const Text('See exact error'),
-                            ),
-                          ],
-                        ),
+                        const Text('VPN service'),
+                        Text(connected ? 'Active' : 'Not connected',
+                          style: Theme.of(context).textTheme.bodyMedium),
                       ],
-                    ),
-                  ),
+                    )),
+                    if (connected && ctrl.verifiedPingMs != null)
+                      Text('${ctrl.verifiedPingMs} ms'),
+                  ],
                 ),
-              ],
-
-              const SizedBox(height: 24),
-
-              // Bottom Pass / Route Control Card (Spacious & Uncluttered)
-              if (profile == null)
-                _buildNoPassCard(ctrl)
-              else
-                _buildActivePassCard(context, ctrl, profile),
+              if (!ready)
+                Text('Service not configured. Advanced configuration is available under Passes.',
+                  textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onOpenSpeedAndCheck,
+                child: const Text('Connection details'),
+              ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildNoPassCard(AdaptiveController ctrl) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: SkynetTheme.glassCard(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Add an Access Pass',
-            style: SkynetTheme.display(size: 17, weight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Got a pass link from a friend? Copy it and tap below — or host your own server for free.',
-            style: SkynetTheme.display(
-              size: 13.8,
-              weight: FontWeight.w400,
-              color: SkynetTheme.textSecondary,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            children: [
-              ElevatedButton.icon(
-                onPressed: _activatingPass ? null : () => _pastePass(ctrl),
-                icon: const Icon(Icons.content_paste_rounded, size: 18),
-                label: Text(
-                  _activatingPass ? 'Adding...' : 'Paste Access Pass',
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: widget.onOpenSelfHost,
-                icon: const Icon(Icons.dns_outlined, size: 17),
-                label: const Text('Self-Host Server'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () =>
-                setState(() => _showManualPaste = !_showManualPaste),
-            child: Text(
-              _showManualPaste ? 'Hide text box' : 'Type link manually',
-              style: SkynetTheme.display(
-                size: 12.5,
-                color: SkynetTheme.textMuted,
-              ),
-            ),
-          ),
-          if (_showManualPaste) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _manualPassCtrl,
-              style: SkynetTheme.mono(size: 12.5),
-              decoration: const InputDecoration(
-                hintText: 'https://... or skynet://... or vless://...',
-              ),
-            ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ElevatedButton(
-                onPressed:
-                    _activatingPass ? null : () => _submitManualPass(ctrl),
-                child: const Text('Save Pass'),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActivePassCard(
-    BuildContext context,
-    AdaptiveController ctrl,
-    dynamic profile,
-  ) {
-    final routeNum = (profile.activeStrategyIndex as int) + 1;
-    final routeTotal = (profile.strategies as List).length;
-
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: SkynetTheme.glassCard(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profile.name as String,
-                      style: SkynetTheme.display(
-                        size: 16.5,
-                        weight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Route $routeNum of $routeTotal  •  ${profile.provider}',
-                      style: SkynetTheme.display(
-                        size: 13,
-                        weight: FontWeight.w400,
-                        color: SkynetTheme.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                onPressed: widget.onOpenSelfHost,
-                child: const Text('Change'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed:
-                      ctrl.isBusy ? null : () => ctrl.panicMutateRoute(),
-                  icon: const Icon(Icons.swap_calls_rounded, size: 18),
-                  label: const Text('Blocked? Switch route'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              IconButton(
-                tooltip: 'Tweak disguise (Ports / TLS Fragment)',
-                onPressed: () => _openMutationLab(context, ctrl),
-                icon: Icon(
-                  Icons.tune_rounded,
-                  color: SkynetTheme.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }
 }
 
-class _InlineStat extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _InlineStat({required this.label, required this.value});
+/// Original, asset-free cloud transition. Progress reflects real tunnel state,
+/// not an animation timer; reduced-motion users receive an immediate transition.
+class _CloudscapePainter extends CustomPainter {
+  final double progress;
+  const _CloudscapePainter(this.progress);
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: SkynetTheme.display(
-            size: 12,
-            weight: FontWeight.w500,
-            color: SkynetTheme.textMuted,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          value,
-          style: SkynetTheme.mono(
-            size: 14.5,
-            weight: FontWeight.w600,
-            color: SkynetTheme.textPrimary,
-          ),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final top = Color.lerp(const Color(0xffb1c0cf), const Color(0xff85b5d8), progress)!;
+    final bottom = Color.lerp(const Color(0xffe4e8ec), const Color(0xfff4e4cf), progress)!;
+    canvas.drawRect(rect, Paint()..shader = LinearGradient(
+      begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [top, bottom],
+    ).createShader(rect));
+    for (var layer = 0; layer < 3; layer++) {
+      final y = size.height * (.56 + layer * .18) + (1 - progress) * 18;
+      final drift = (progress - .5) * (layer.isEven ? 54 : -38);
+      final color = Color.lerp(const Color(0xfff0f3f6), const Color(0xfffffaf0), progress)!;
+      final paint = Paint()..color = color.withValues(alpha: .42 + layer * .18);
+      final cloud = Path()..moveTo(-90, size.height + 60)..lineTo(-90, y);
+      for (var i = 0; i < 6; i++) {
+        final x = -90 + i * (size.width + 180) / 6 + drift;
+        final next = x + (size.width + 180) / 6;
+        cloud.cubicTo(x + 12, y - 40 - (i % 2) * 16, next - 22, y - 36, next, y);
+      }
+      cloud.lineTo(size.width + 100, size.height + 60);
+      cloud.close();
+      canvas.drawPath(cloud, paint);
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant _CloudscapePainter oldDelegate) => oldDelegate.progress != progress;
 }
