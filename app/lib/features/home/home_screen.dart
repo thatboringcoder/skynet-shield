@@ -98,7 +98,7 @@ class HomeScreen extends StatelessWidget {
                   foregroundColor: const Color(0xff162b38),
                   shape: const StadiumBorder(),
                 ),
-                onPressed: busy || !ready ? null : ctrl.toggleShield,
+                onPressed: busy || (!ready && !connected) ? null : ctrl.toggleShield,
                 child: Text(busy ? 'Connecting…' : connected ? 'Disconnect' : 'Connect',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               ),
@@ -121,7 +121,7 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               if (!ready)
-                Text('Service not configured. Advanced configuration is available under Passes.',
+                Text('Service not configured. Advanced configuration is available under Profiles.',
                   textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 12),
               TextButton(
