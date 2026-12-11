@@ -4,10 +4,12 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   SINGBOX_VERSION: '1.14.6'
@@ -48,7 +50,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build apk --release --target-platform android-arm64 --dart-define=SKYNET_BOOTSTRAP_SUB="${{ secrets.SKYNET_BOOTSTRAP_SUB }}"
+          flutter build apk --release --target-platform android-arm64
       - name: Rename APK for Release
         run: |
           cp app/build/app/outputs/flutter-apk/app-release.apk Skynet-Shield-Android-arm64.apk
@@ -73,7 +75,7 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build linux --release --dart-define=SKYNET_BOOTSTRAP_SUB="${{ secrets.SKYNET_BOOTSTRAP_SUB }}"
+          flutter build linux --release
       - name: Bundle sing-box Linux binary & Build Single-File .run + .tar.gz
         run: |
           bash core/scripts/fetch_singbox.sh "${{ env.SINGBOX_VERSION }}" linux-amd64 app/build/linux/x64/release/bundle
@@ -98,13 +100,73 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build windows --release --dart-define=SKYNET_BOOTSTRAP_SUB="${{ secrets.SKYNET_BOOTSTRAP_SUB }}"
+          flutter build windows --release
       - name: Bundle sing-box.exe & Build Setup .exe + Portable .zip
         shell: pwsh
         run: |
           $ver = "${{ env.SINGBOX_VERSION }}"
           $url = "https://github.com/SagerNet/sing-box/releases/download/v$ver/sing-box-$ver-windows-amd64.zip"
           Invoke-WebRequest -Uri $url -OutFile singbox.zip
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/SagerNet/sing-box/releases/tags/v$ver"
+          $asset = $release.assets | Where-Object { $_.name -eq "sing-box-$ver-windows-amd64.zip" }
+          $digest = $asset.digest
+          if ($digest -notmatch '^sha256:[a-fA-F0-9]{64} -DestinationPath sb_tmp -Force
+          Copy-Item "sb_tmp/sing-box-$ver-windows-amd64/sing-box.exe" "app/build/windows/x64/runner/Release/sing-box.exe"
+          Compress-Archive -Path "app/build/windows/x64/runner/Release/*" -DestinationPath "Skynet-Shield-Windows-x64-Portable.zip" -Force
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y }
+          $srcDir = (Resolve-Path "app\build\windows\x64\runner\Release").Path
+          $outExe = Join-Path (Get-Location).Path "Skynet-Shield-Windows-x64-Setup.exe"
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DSRC_DIR=$srcDir" "/DOUT_EXE=$outExe" "core\scripts\windows_installer.nsi"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            Skynet-Shield-Windows-x64-Setup.exe
+            Skynet-Shield-Windows-x64-Portable.zip
+
+  publish-github-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    needs: [build-android, build-linux, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+      - name: Publish Executables Directly to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          cat > release-notes.md <<'NOTES_EOF'
+          ## Skynet Shield — Ready-to-Run Executables (`sing-box` v1.14.6 Pre-Bundled)
+
+          Download the single file for your device below — **no build tools required; VPN permissions may be required**:
+
+          | Platform | Direct Executable Download | How to Run |
+          | :--- | :--- | :--- |
+          | **Windows (10 / 11)** | **`Skynet-Shield-Windows-x64-Setup.exe`** | Double-click `.exe` -> installs Desktop shortcut & launches automatically! |
+          | **Android (ARM64)** | **`Skynet-Shield-Android-arm64.apk`** | Tap `.apk` on your phone to install & open! |
+          | **Linux (x86_64)** | **`Skynet-Shield-Linux-x86_64.run`** | Run `chmod +x Skynet-Shield-Linux-x86_64.run && ./Skynet-Shield-Linux-x86_64.run` |
+
+          *(Portable `.zip` and `.tar.gz` archives are also attached below if you prefer unzipping without an installer.)*
+          NOTES_EOF
+          sed -i 's/^          //' release-notes.md
+
+          if gh release view "$TAG_NAME" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          else
+            gh release create "$TAG_NAME" release-files/* \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "Skynet Shield ${TAG_NAME} (Windows .exe, Android .apk, Linux .run)" \
+              --notes-file release-notes.md \
+              --latest
+          fi
+) { throw "Missing upstream asset digest" }
+          if ((Get-FileHash singbox.zip -Algorithm SHA256).Hash -ne $digest.Substring(7)) { throw "Engine checksum mismatch" }
           Expand-Archive -Path singbox.zip -DestinationPath sb_tmp -Force
           Copy-Item "sb_tmp/sing-box-$ver-windows-amd64/sing-box.exe" "app/build/windows/x64/runner/Release/sing-box.exe"
           Compress-Archive -Path "app/build/windows/x64/runner/Release/*" -DestinationPath "Skynet-Shield-Windows-x64-Portable.zip" -Force
@@ -120,6 +182,9 @@ jobs:
             Skynet-Shield-Windows-x64-Portable.zip
 
   publish-github-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     needs: [build-android, build-linux, build-windows]
     runs-on: ubuntu-latest
     steps:
@@ -132,17 +197,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
-          if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.1.0"
-          fi
           cat > release-notes.md <<'NOTES_EOF'
           ## Skynet Shield — Ready-to-Run Executables (`sing-box` v1.14.6 Pre-Bundled)
 
-          Download the single file for your device below — **no build tools, no terminal setup, and no admin password required**:
+          Download the single file for your device below — **no build tools required; VPN permissions may be required**:
 
           | Platform | Direct Executable Download | How to Run |
           | :--- | :--- | :--- |
-          | **Windows (10 / 11)** | **`Skynet-Shield-Windows-x64-Setup.exe`** | Double-click `.exe` -> installs Desktop shortcut & launches automatically! *(If SmartScreen asks, click **More info -> Run anyway**.)* |
+          | **Windows (10 / 11)** | **`Skynet-Shield-Windows-x64-Setup.exe`** | Double-click `.exe` -> installs Desktop shortcut & launches automatically! |
           | **Android (ARM64)** | **`Skynet-Shield-Android-arm64.apk`** | Tap `.apk` on your phone to install & open! |
           | **Linux (x86_64)** | **`Skynet-Shield-Linux-x86_64.run`** | Run `chmod +x Skynet-Shield-Linux-x86_64.run && ./Skynet-Shield-Linux-x86_64.run` |
 
@@ -151,8 +213,8 @@ jobs:
           sed -i 's/^          //' release-notes.md
 
           if gh release view "$TAG_NAME" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" release-files/* --clobber --repo "${GITHUB_REPOSITORY}"
-            gh release edit "$TAG_NAME" --notes-file release-notes.md --repo "${GITHUB_REPOSITORY}"
+            echo "Release already exists; refusing to overwrite."
+            exit 1
           else
             gh release create "$TAG_NAME" release-files/* \
               --repo "${GITHUB_REPOSITORY}" \

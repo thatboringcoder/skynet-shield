@@ -19,10 +19,10 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
   String _activeTabId = 'shield';
 
   static const _tabs = [
-    _NavItem('shield', 'Shield', Icons.shield_outlined, Icons.shield_rounded),
-    _NavItem('speed', 'Speed', Icons.speed_outlined, Icons.speed_rounded),
-    _NavItem('passes', 'Passes', Icons.vpn_key_outlined, Icons.vpn_key_rounded),
-    _NavItem('host', 'Self-Host', Icons.dns_outlined, Icons.dns_rounded),
+    _NavItem('shield', 'Home', Icons.shield_outlined, Icons.shield_rounded),
+    _NavItem('speed', 'Details', Icons.speed_outlined, Icons.speed_rounded),
+    _NavItem('passes', 'Profiles', Icons.vpn_key_outlined, Icons.vpn_key_rounded),
+    _NavItem('host', 'Setup', Icons.dns_outlined, Icons.dns_rounded),
     _NavItem('settings', 'Settings', Icons.tune_outlined, Icons.tune_rounded),
   ];
 
@@ -163,7 +163,7 @@ class _SkynetAppShellState extends State<SkynetAppShell> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         child: Text(
-                          ctrl.isConnected ? 'Protected' : 'Unprotected',
+                          ctrl.isConnected ? 'Connected' : 'Disconnected',
                           style: SkynetTheme.mono(
                             size: 11.5,
                             color: ctrl.isConnected
