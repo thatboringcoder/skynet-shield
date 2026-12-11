@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 enum SkynetThemePreset {
-  matrixGhost, // Default: Pitch OLED Black & Electric Matrix Green
+  matrixGhost, // Default: muted slate and sky
   cyberObsidian, // Deep Navy-Black & Neon Cyan
   stealthAmber, // Carbon Black & Tactical Gold
   phantomCrimson, // Void Black & Red Ops
@@ -46,25 +46,25 @@ class SkynetPalette {
     required this.textMuted,
   });
 
-  /// Default: Razor-sharp Pitch OLED Black & Electric Phosphor Green
+  /// Default: quiet slate with a restrained sky accent.
   static const matrixGhost = SkynetPalette(
     id: SkynetThemePreset.matrixGhost,
-    name: 'Matrix Ghost',
-    tagline: 'Pitch OLED Black & Electric Emerald',
-    bgVoid: Color(0xFF030604),
-    bgSurface: Color(0xFF070E0A),
-    bgCard: Color(0xFF0B150F),
-    bgElevated: Color(0xFF112118),
-    borderSubtle: Color(0xFF173022),
-    borderGlow: Color(0xFF235237),
-    primary: Color(0xFF00FF88),
-    secondary: Color(0xFF39FFB6),
-    tertiary: Color(0xFFA6FF3B),
+    name: 'Cloud Slate',
+    tagline: 'Quiet slate and soft sky',
+    bgVoid: Color(0xFF141B22),
+    bgSurface: Color(0xFF1C252D),
+    bgCard: Color(0xFF222D36),
+    bgElevated: Color(0xFF2B3944),
+    borderSubtle: Color(0xFF364650),
+    borderGlow: Color(0xFF4D6572),
+    primary: Color(0xFFB9D9E6),
+    secondary: Color(0xFFA5D4C4),
+    tertiary: Color(0xFFC9D5E8),
     amber: Color(0xFFFFB830),
     crimson: Color(0xFFFF4769),
-    textPrimary: Color(0xFFECFDF3),
-    textSecondary: Color(0xFF8CA998),
-    textMuted: Color(0xFF537060),
+    textPrimary: Color(0xFFF1F5F7),
+    textSecondary: Color(0xFFBCC9D0),
+    textMuted: Color(0xFF91A3AF),
   );
 
   static const cyberObsidian = SkynetPalette(
@@ -149,7 +149,7 @@ class SkynetPalette {
 }
 
 /// Dynamic theme engine for Skynet Shield.
-/// Defaults to Pitch-Black & Electric Matrix Green (`Matrix Ghost`), switchable
+/// Defaults to Cloud Slate (legacy matrixGhost ID), switchable
 /// instantaneously at runtime.
 class SkynetTheme {
   static SkynetPalette _current = SkynetPalette.matrixGhost;
